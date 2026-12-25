@@ -331,6 +331,12 @@ export default async function DashboardPage() {
 
           <div className="flex flex-wrap gap-2.5">
             <Link
+              href="/dashboard/quests"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-amber-400/60 bg-amber-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-amber-100 transition hover:bg-amber-500/25"
+            >
+              Daily Quest
+            </Link>
+            <Link
               href="/dashboard/workouts"
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-400/60 bg-emerald-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-emerald-100 transition hover:bg-emerald-500/25"
             >

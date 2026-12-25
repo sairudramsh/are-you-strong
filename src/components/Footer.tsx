@@ -81,7 +81,7 @@ export function Footer() {
         </div>
 
         <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} ARE YOU STRONG? (AYS). Phase 4 Build.</p>
+          <p>© {new Date().getFullYear()} ARE YOU STRONG? (AYS). Phase 5 Milestone.</p>
           <p className="font-hud uppercase tracking-[0.18em]">
             Tagline: Prove Yourself
           </p>

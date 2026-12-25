@@ -86,7 +86,7 @@ export default async function WorkoutsPage() {
     homeEquipmentDetails: Array.isArray(assessment?.home_equipment_details)
       ? assessment.home_equipment_details
       : [],
-    minutesPerDay: assessment?.minutes_per_day ?? 45,
+    minutesPerDay: assessment?.minutes_per_day ?? 60,
     trainingDays:
       Array.isArray(assessment?.training_days) &&
       assessment.training_days.length > 0
