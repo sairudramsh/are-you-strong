@@ -17,7 +17,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "239, 68, 68",
     accentGradient: "from-red-500/35 via-rose-600/20 to-slate-950/45",
     badgeClass: "border-red-400/50 bg-red-500/15 text-red-200",
-    imagePath: null,
+    imagePath: "/images/characters/mikasa-ackerman.png",
     artworkPath: "/images/characters/mikasa-ackerman.png",
     introduction:
       "Built for calm determination, agile core control, and relentless full-body endurance across strength and cardio sessions.",
@@ -73,7 +73,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "16, 185, 129",
     accentGradient: "from-emerald-500/35 via-teal-600/20 to-slate-950/45",
     badgeClass: "border-emerald-400/50 bg-emerald-500/15 text-emerald-200",
-    imagePath: null,
+    imagePath: "/images/characters/maki-zenin.png",
     artworkPath: "/images/characters/maki-zenin.png",
     introduction:
       "For those forged through pure discipline — progressive resistance, explosive drive, and zero shortcuts.",
@@ -129,7 +129,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "249, 115, 22",
     accentGradient: "from-orange-500/35 via-amber-600/20 to-slate-950/45",
     badgeClass: "border-orange-400/50 bg-orange-500/15 text-orange-200",
-    imagePath: null,
+    imagePath: "/images/characters/nobara-kugisaki.png",
     artworkPath: "/images/characters/nobara-kugisaki.png",
     introduction:
       "Confident, vibrant, and balanced — ideal for building consistent habits across strength, cardio, and flexibility.",
@@ -185,7 +185,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "225, 29, 72",
     accentGradient: "from-rose-600/35 via-red-700/20 to-slate-950/45",
     badgeClass: "border-rose-400/50 bg-rose-500/15 text-rose-200",
-    imagePath: null,
+    imagePath: "/images/characters/erza-scarlet.png",
     artworkPath: "/images/characters/erza-scarlet.png",
     introduction:
       "Relentless composure and armour-grade strength. Focused on progressive lifting, muscular endurance, and strong core posture.",
@@ -241,7 +241,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "56, 189, 248",
     accentGradient: "from-sky-500/35 via-blue-600/20 to-slate-950/45",
     badgeClass: "border-sky-400/50 bg-sky-500/15 text-sky-200",
-    imagePath: null,
+    imagePath: "/images/characters/android-18.png",
     artworkPath: "/images/characters/android-18.png",
     introduction:
       "Effortless efficiency and unstoppable stamina. Clean functional movements built to sustain high output without burnout.",
@@ -297,7 +297,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "168, 85, 247",
     accentGradient: "from-purple-500/35 via-fuchsia-600/20 to-slate-950/45",
     badgeClass: "border-purple-400/50 bg-purple-500/15 text-purple-200",
-    imagePath: null,
+    imagePath: "/images/characters/yor-forger.png",
     artworkPath: "/images/characters/yor-forger.png",
     introduction:
       "Graceful precision meets explosive power. Built around fluid hip mobility, sharp footwork, and functional strength.",
@@ -353,7 +353,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "234, 179, 8",
     accentGradient: "from-yellow-500/35 via-amber-600/20 to-slate-950/45",
     badgeClass: "border-yellow-400/50 bg-yellow-500/15 text-yellow-200",
-    imagePath: null,
+    imagePath: "/images/characters/tsunade.png",
     artworkPath: "/images/characters/tsunade.png",
     introduction:
       "True strength respects recovery. Heavy foundational resistance paired with structured rest and intelligent load management.",
@@ -409,7 +409,7 @@ export const FEMALE_CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "6, 182, 212",
     accentGradient: "from-cyan-500/35 via-sky-600/20 to-slate-950/45",
     badgeClass: "border-cyan-400/50 bg-cyan-500/15 text-cyan-200",
-    imagePath: null,
+    imagePath: "/images/characters/rukia-kuchiki.png",
     artworkPath: "/images/characters/rukia-kuchiki.png",
     introduction:
       "Composed, fluid, and resilient. Perfect for developing aerobic stamina, graceful balance, and sustainable everyday strength.",
