@@ -1,0 +1,53 @@
+# AYS Build Plan
+
+Do one phase at a time. Stop after each and report.
+
+## Phase 1: Foundation and landing
+- [x] Inspect the folder, set up the project, lint, tests, design tokens, layout, `.env.example`
+- [x] Landing, about, characters, privacy and terms pages
+Accept: production build passes; pages work at 390px and 1440px.
+
+## Phase 2: Database and auth
+Needs from owner: Supabase project URL, anon key, service role key (put in `.env.local`, never in chat).
+- [ ] Migrations, RLS, seed data, all auth flows, route protection
+Accept: register, verify, login, reset and logout work; user A cannot read or write user B's rows; a user cannot write their own XP.
+
+## Phase 3: Characters, onboarding, awakening
+- [ ] Selection, saved wizard, safety screening, awakening sequences
+Accept: data survives logout; finished users are not sent through onboarding again.
+
+## Phase 4: Workout engine
+- [ ] Exercise library, one template per character, plan generation, logging
+Accept: unit tests cover equipment, limitations, time and level; templates differ.
+
+## Phase 5: Quests and progression
+- [ ] Quests, server deadlines, XP, levels, ranks, streaks, penalties, achievements
+Accept: double submit gives XP once; rest days never penalised; timezone tests pass.
+
+Milestone: this is the first usable version. Try it for real before continuing.
+
+## Phase 6: Nutrition
+- [ ] Food data, meal templates, affordability flow, meal logs
+Accept: allergy and diet filters tested; calorie limits enforced.
+
+## Phase 7: Dashboard, progress, history, profile
+- [ ] Real-data charts, photos, export, account deletion
+Accept: empty states correct; deleting an account removes its data and files.
+
+## Phase 8: Admin
+- [ ] Management screens and analytics
+Accept: ordinary users are blocked on the server.
+
+## Phase 9: Hardening and release
+- [ ] End-to-end tests, accessibility, performance, README with setup, Supabase, SMTP, GitHub and Vercel steps
+Accept: all tests pass and known limitations are listed.
+
+## Notes
+- **Phase 1 decisions:** Built with Next.js 16 (App Router, Turbopack), React 19, TypeScript (strict + `noUncheckedIndexedAccess`), Tailwind CSS v4, Framer Motion (`reducedMotion="user"`), Lucide React, Recharts, Zod, and Vitest.
+- **Artwork & IP:** All 6 character emblems and the hero silhouette are original geometric SVGs (`imagePath: null` slots reserved for licensed artwork in Supabase later). Prominent "not affiliated" notice included in footer and Terms. Owner should review third-party character name IP prior to public/commercial launch.
+- **Auth shells:** `/login`, `/register`, and `/forgot-password` display an honest Phase 2 activation notice driven by `getPublicEnvStatus()` — no fake authentication or persistence.
+- **Demo data:** The System Status Window preview on `/` is explicitly labeled `DEMO PREVIEW DATA` and uses real math from `src/lib/game-rules.ts`.
+- **Sound effects:** Optional subtle Web Audio synthesizer (`src/lib/sound.ts`), off by default, never autoplays.
+- **Visual polish verified:** Fixed radar chart right-side label clipping (`Endurance`), header label spacing on `/characters`, stretched roster card heights under difficulty filters, and mid-width navbar breakpoint (`lg:`).
+- **Open items for Phase 2:** Owner to create Supabase project and place `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (never in chat), and confirm default rules (18+, medical clearance flow, Indian Food Composition Tables / INR).
+- **Deployment status:** Pushed to GitHub; Vercel deployment intentionally held on standby per owner instruction.
