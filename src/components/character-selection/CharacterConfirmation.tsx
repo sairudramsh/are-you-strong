@@ -71,24 +71,38 @@ export function CharacterConfirmation({
                 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
                 aria-hidden="true"
               />
-              <p>
-                Saved in your browser preview so it persists across refreshes.
-                Once <strong>Phase 2 (Supabase Auth)</strong> connects, your
-                choice will sync to your account and launch{" "}
-                <strong>Fitness Onboarding → Awakening Sequence</strong>.
-              </p>
+              {savedRecord.persistenceMode === "supabase" ? (
+                <p>
+                  Saved securely to your <strong>AYS Supabase account</strong>{" "}
+                  (`user_characters` — history preserved when switching paths).
+                  Next up in <strong>Phase 3</strong>: Fitness Onboarding and
+                  your Awakening Sequence.
+                </p>
+              ) : (
+                <p>
+                  Saved locally in your browser preview.{" "}
+                  <strong>Sign in or register</strong> to save your character
+                  choice permanently to your AYS account across devices.
+                </p>
+              )}
             </div>
 
             <div className="mt-6 flex flex-col gap-3">
               <Link
-                href="/register"
+                href={
+                  savedRecord.persistenceMode === "supabase"
+                    ? "/dashboard"
+                    : "/register"
+                }
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 px-6 py-3 font-hud text-xs font-extrabold uppercase tracking-[0.2em] text-white transition hover:brightness-115"
                 style={{
                   borderColor: character.accentHex,
                   background: `linear-gradient(90deg, rgba(${character.accentRgb}, 0.5), rgba(${character.accentRgb}, 0.3))`,
                 }}
               >
-                Continue to Fitness Onboarding
+                {savedRecord.persistenceMode === "supabase"
+                  ? "Go to Player Dashboard"
+                  : "Sign Up to Save Choice"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <button

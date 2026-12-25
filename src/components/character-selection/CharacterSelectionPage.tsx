@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { CHARACTERS, type CharacterProfile, type CharacterSlug } from "@/lib/characters";
+import { saveCharacterChoiceAction } from "@/app/auth/actions";
 import {
   getLocalCharacterSelection,
   persistCharacterSelection,
@@ -49,10 +50,26 @@ function getServerSelectionSnapshot(): SavedCharacterSelection | null {
  * - Clicking any character triggers the dimming/focus animation + futuristic holographic detail panel.
  * - Confirming saves selection (localStorage preview adapter until Phase 2 Supabase Auth).
  */
-export function CharacterSelectionPage() {
+export function CharacterSelectionPage({
+  initialServerSlug = null,
+  isAuthenticated = false,
+}: {
+  initialServerSlug?: CharacterSlug | null;
+  isAuthenticated?: boolean;
+}) {
   const [selected, setSelected] = useState<CharacterProfile | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<CharacterSlug | null>(null);
-  const savedRecord = useSyncExternalStore(
+  const [serverRecord, setServerRecord] =
+    useState<SavedCharacterSelection | null>(
+      initialServerSlug
+        ? {
+            slug: initialServerSlug,
+            selectedAtIso: "",
+            persistenceMode: "supabase",
+          }
+        : null,
+    );
+  const localRecord = useSyncExternalStore(
     subscribeSelection,
     getSelectionSnapshot,
     getServerSelectionSnapshot,
@@ -62,6 +79,7 @@ export function CharacterSelectionPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
+  const savedRecord = isAuthenticated ? serverRecord : localRecord;
   const confirmedSlug: CharacterSlug | null = savedRecord?.slug ?? null;
 
   function handleSelectCharacter(character: CharacterProfile) {
@@ -80,8 +98,17 @@ export function CharacterSelectionPage() {
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await persistCharacterSelection(character.slug);
-      listeners.forEach((listener) => listener());
+      const serverResult = await saveCharacterChoiceAction(character.slug);
+      if (serverResult.ok && serverResult.persistenceMode === "supabase") {
+        setServerRecord({
+          slug: character.slug,
+          selectedAtIso: new Date().toISOString(),
+          persistenceMode: "supabase",
+        });
+      } else {
+        await persistCharacterSelection(character.slug);
+        listeners.forEach((listener) => listener());
+      }
       setSelected(null);
       setConfirmedModalChar(character);
       playSystemSound("questComplete");

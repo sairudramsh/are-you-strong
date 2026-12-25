@@ -97,8 +97,9 @@ export function Navbar() {
                   </button>
                 </div>
                 <p className="mt-3 leading-relaxed text-slate-300">
-                  Live daily quest deadlines and level-up notifications activate
-                  once Supabase auth is connected in Phase 2.
+                  Signed-in players can view verified XP, rank, and active
+                  character status in the dashboard. Daily quest alerts arrive
+                  in Phase 5.
                 </p>
               </div>
             )}
