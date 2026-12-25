@@ -343,6 +343,12 @@ export default async function DashboardPage() {
               Start Workout
             </Link>
             <Link
+              href="/dashboard/nutrition"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-cyan-100 transition hover:bg-cyan-500/25"
+            >
+              View Meal Plan
+            </Link>
+            <Link
               href="/onboarding?edit=1"
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-400/50 bg-sky-500/10 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-200 transition hover:border-sky-300"
             >
