@@ -21,6 +21,7 @@ import type {
   GeneratedWorkoutPlan,
   ProgressionRecommendation,
 } from "@/lib/workouts/engine";
+import type { GeneratedCharacterRoadmap } from "@/lib/workouts/roadmap";
 import { HoloPanel } from "../HoloPanel";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,8 @@ export interface RecentWorkoutLog {
 
 interface WorkoutsViewProps {
   plan: GeneratedWorkoutPlan;
+  roadmap: GeneratedCharacterRoadmap;
+  currentMonthNumber: number;
   character: CharacterProfile;
   todayDayOfWeek: number; // 1..7 (Mon..Sun)
   recentLogs: RecentWorkoutLog[];
@@ -46,11 +49,13 @@ interface WorkoutsViewProps {
 
 export function WorkoutsView({
   plan,
+  roadmap,
+  currentMonthNumber,
   character,
   todayDayOfWeek,
   recentLogs,
 }: WorkoutsViewProps) {
-  const [view, setView] = useState<"daily" | "weekly" | "monthly">("daily");
+  const [view, setView] = useState<"daily" | "weekly" | "roadmap">("daily");
   const [selectedDay, setSelectedDay] = useState(todayDayOfWeek);
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   const [loggingSlug, setLoggingSlug] = useState<string | null>(null);
@@ -144,23 +149,63 @@ export function WorkoutsView({
 
         {/* View switcher */}
         <div className="inline-flex rounded-full border border-white/15 bg-[#050915] p-1">
-          {(["daily", "weekly", "monthly"] as const).map((tab) => (
+          {(
+            [
+              { id: "daily", label: "Daily" },
+              { id: "weekly", label: "Weekly" },
+              { id: "roadmap", label: `${roadmap.estimatedMonths} Mo Plan` },
+            ] as const
+          ).map((tab) => (
             <button
-              key={tab}
+              key={tab.id}
               type="button"
-              onClick={() => setView(tab)}
+              onClick={() => setView(tab.id)}
               className={cn(
                 "rounded-full px-4 py-1.5 font-hud text-xs font-bold uppercase tracking-[0.16em] transition",
-                view === tab
+                view === tab.id
                   ? "bg-purple-600/60 text-white"
                   : "text-slate-400 hover:text-white",
               )}
             >
-              {tab}
+              {tab.label}
             </button>
           ))}
         </div>
       </div>
+
+      {/* Personalized Multi-Month Journey Strip */}
+      <HoloPanel className="flex flex-wrap items-center justify-between gap-4 border-purple-400/35 px-5 py-4">
+        <div>
+          <p className="font-hud text-[11px] font-bold uppercase tracking-[0.2em] text-purple-300">
+            {roadmap.arcTitle} · Estimated Full Journey
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-white">
+            ~{roadmap.estimatedMonths} months{" "}
+            <span className="font-normal text-slate-400">
+              (realistic range: {roadmap.rangeMinMonths}–{roadmap.rangeMaxMonths}{" "}
+              months · currently Month {currentMonthNumber} of{" "}
+              {roadmap.estimatedMonths})
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {view !== "roadmap" && (
+            <button
+              type="button"
+              onClick={() => setView("roadmap")}
+              className="rounded-full border border-purple-400/60 bg-purple-500/20 px-4 py-1.5 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-purple-100 hover:bg-purple-500/30"
+            >
+              View Full {roadmap.estimatedMonths}-Month Plan
+            </button>
+          )}
+          <Link
+            href="/onboarding?edit=1"
+            className="rounded-full border border-white/20 px-4 py-1.5 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-slate-300 hover:border-white/40 hover:text-white"
+          >
+            Update My Details
+          </Link>
+        </div>
+      </HoloPanel>
 
       {/* Gentle Activity Banner */}
       {plan.gentleActivityOnly && (
@@ -539,31 +584,241 @@ export function WorkoutsView({
         </div>
       )}
 
-      {/* MONTHLY VIEW (4-Week Arc Overview) */}
-      {view === "monthly" && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[1, 2, 3, 4].map((weekNum) => (
-            <HoloPanel key={weekNum} className="p-5">
-              <p className="flex items-center gap-2 font-hud text-xs font-bold uppercase tracking-[0.2em] text-purple-300">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-                Week {weekNum} of 4-Week Arc
+      {/* MULTI-MONTH ROADMAP VIEW */}
+      {view === "roadmap" && (
+        <div className="space-y-6">
+          {/* Timeline Summary + Transparent Factors */}
+          <HoloPanel className="p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <p className="font-hud text-xs font-bold uppercase tracking-[0.22em] text-purple-300">
+                  Personalized Multi-Month Plan · {roadmap.equipmentTierLabel}
+                </p>
+                <h2 className="mt-1 font-display text-2xl font-extrabold uppercase text-white">
+                  {roadmap.arcTitle}: ~{roadmap.estimatedMonths} Months
+                </h2>
+                <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-300">
+                  {roadmap.finalGoalSummary}
+                </p>
+              </div>
+              <div className="border border-sky-400/35 bg-sky-500/10 px-4 py-2.5 text-center">
+                <p className="font-hud text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">
+                  Est. Range
+                </p>
+                <p className="font-display text-xl font-extrabold text-white">
+                  {roadmap.rangeMinMonths}–{roadmap.rangeMaxMonths} Mo
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs text-slate-300">
+              <strong className="text-white">How the weekly schedule works:</strong>{" "}
+              The Daily &amp; Weekly tabs show your repeating{" "}
+              <strong>7-day training split</strong> (with protected rest days).
+              Instead of random new workouts every day, real athletes repeat the
+              split across <strong>{roadmap.estimatedMonths} months</strong> while
+              steadily advancing reps, load, tempo, and conditioning phase by phase
+              — with a lighter <strong>deload Week 4</strong> each month.
+            </p>
+
+            {/* Transparent Timeline Factors */}
+            <div className="mt-5">
+              <p className="font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                Calculated From Your Saved Profile Details
               </p>
-              <p className="mt-2 text-sm text-white font-semibold">
-                {weekNum === 1
-                  ? "Calibration & Technique"
-                  : weekNum === 2
-                    ? "Controlled Consistency"
-                    : weekNum === 3
-                      ? "Small Earned Progression"
-                      : "Consolidation & Deload Option"}
+              <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {roadmap.factors.map((f, i) => (
+                  <div
+                    key={i}
+                    className="border border-white/10 bg-[#040814]/85 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white">{f.label}</span>
+                      <span
+                        className={cn(
+                          "font-mono text-[11px] font-bold",
+                          f.deltaMonths > 0
+                            ? "text-amber-300"
+                            : f.deltaMonths < 0
+                              ? "text-emerald-300"
+                              : "text-sky-300",
+                        )}
+                      >
+                        {f.deltaMonths > 0
+                          ? `+${f.deltaMonths} mo`
+                          : f.deltaMonths < 0
+                            ? `${f.deltaMonths} mo`
+                            : "Base"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-400">{f.note}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[11px] text-sky-200/90">
+                {roadmap.bmiCategoryNote}
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                {weekNum === 4
-                  ? "Hold or lighten load 10–15% if fatigue feels elevated; review logs before starting your next arc."
-                  : `Target ~${plan.estimatedWeeklyMinutes} min across ${plan.days.filter((d) => !d.isRestDay).length} training days. Advance only when difficulty ≤ 7/10 and pain-free.`}
+            </div>
+
+            {/* Honest Expectations Notice */}
+            <div className="mt-5 flex items-start gap-2.5 border border-amber-400/35 bg-amber-500/10 p-3.5 text-[11px] text-amber-100">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <p>{roadmap.honestyDisclaimer}</p>
+            </div>
+          </HoloPanel>
+
+          {/* 4-Phase Arc Overview */}
+          <div className="grid gap-4 md:grid-cols-2">
+            {roadmap.phases.map((phase) => {
+              const isActivePhase =
+                currentMonthNumber >= phase.startMonth &&
+                currentMonthNumber <= phase.endMonth;
+              return (
+                <HoloPanel
+                  key={phase.phaseNumber}
+                  className={cn(
+                    "p-5",
+                    isActivePhase && "border-purple-400/70 bg-purple-950/15",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-sky-300">
+                      Phase {phase.phaseNumber} · Month {phase.startMonth}
+                      {phase.endMonth > phase.startMonth
+                        ? `–${phase.endMonth}`
+                        : ""}{" "}
+                      ({phase.durationMonths} mo)
+                    </p>
+                    {isActivePhase && (
+                      <span className="rounded-full border border-purple-400/60 bg-purple-500/20 px-2.5 py-0.5 font-hud text-[10px] font-bold uppercase text-purple-100">
+                        Current Phase
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1 font-display text-lg font-bold uppercase text-white">
+                    {phase.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                    {phase.focus}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2 font-mono text-[10px]">
+                    <span className="border border-white/15 bg-[#050915] px-2 py-0.5 text-sky-200">
+                      {phase.effortRange}
+                    </span>
+                    <span className="border border-white/15 bg-[#050915] px-2 py-0.5 text-purple-200">
+                      {phase.volumeLabel}
+                    </span>
+                  </div>
+                  <dl className="mt-3 space-y-2 border-t border-white/10 pt-3 text-xs">
+                    <div>
+                      <dt className="font-hud text-[10px] uppercase tracking-[0.14em] text-slate-400">
+                        Physique &amp; Performance Target
+                      </dt>
+                      <dd className="text-slate-200">{phase.physiqueTarget}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-hud text-[10px] uppercase tracking-[0.14em] text-slate-400">
+                        How to Progress ({roadmap.equipmentTierLabel})
+                      </dt>
+                      <dd className="text-slate-200">{phase.progressionStrategy}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-hud text-[10px] uppercase tracking-[0.14em] text-slate-400">
+                        Nutrition &amp; Recovery
+                      </dt>
+                      <dd className="text-emerald-200/90">{phase.nutritionNote}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-hud text-[10px] uppercase tracking-[0.14em] text-slate-400">
+                        Phase Graduation Checkpoint
+                      </dt>
+                      <dd className="text-amber-200">{phase.checkpoint}</dd>
+                    </div>
+                  </dl>
+                </HoloPanel>
+              );
+            })}
+          </div>
+
+          {/* Month-by-Month Schedule (Month 1 -> Month N) */}
+          <HoloPanel className="p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.1em] text-white">
+                <Calendar className="h-4 w-4 text-purple-300" aria-hidden="true" />
+                Complete Month-by-Month Schedule (Month 1 → Month{" "}
+                {roadmap.estimatedMonths})
+              </h2>
+              <span className="font-mono text-[11px] text-slate-400">
+                Every month includes Week-4 deload option
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {roadmap.months.map((m) => {
+                const isCurrent = m.monthNumber === currentMonthNumber;
+                return (
+                  <div
+                    key={m.monthNumber}
+                    className={cn(
+                      "grid gap-3 border p-4 text-xs md:grid-cols-[120px_1fr_1fr]",
+                      isCurrent
+                        ? "border-purple-400/70 bg-purple-950/20"
+                        : "border-white/10 bg-[#040814]/80",
+                    )}
+                  >
+                    <div>
+                      <p className="font-display text-base font-extrabold text-white">
+                        Month {m.monthNumber}
+                      </p>
+                      <p className="font-hud text-[10px] font-bold uppercase text-sky-300">
+                        Phase {m.phaseNumber}
+                      </p>
+                      {isCurrent && (
+                        <span className="mt-1 inline-block rounded-full border border-purple-400/50 bg-purple-500/20 px-2 py-0.5 font-hud text-[9px] font-bold uppercase text-purple-100">
+                          You Are Here
+                        </span>
+                      )}
+                      <p className="mt-1 font-mono text-[10px] text-slate-400">
+                        ~{m.estimatedWeeklyMinutes} min/wk · {m.volumeMultiplier}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-white">{m.phaseTitle}</p>
+                      <p className="text-slate-300">{m.focus}</p>
+                      <p className="text-[11px] text-sky-200/90">
+                        Effort: {m.effortTarget}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-slate-200">
+                        <strong className="text-white">Progression:</strong>{" "}
+                        {m.keyProgression}
+                      </p>
+                      <p className="text-[11px] text-amber-200/90">
+                        <strong>Checkpoint:</strong> {m.checkpoint}
+                      </p>
+                      <p className="text-[10px] text-emerald-300/80">
+                        {m.deloadNote}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Beyond Final Month */}
+            <div className="mt-5 border border-emerald-400/35 bg-emerald-500/10 p-4 text-xs text-emerald-100">
+              <p className="font-hud font-bold uppercase tracking-[0.18em] text-emerald-300">
+                Beyond Month {roadmap.estimatedMonths}: Maintenance &amp; Next Arc
               </p>
-            </HoloPanel>
-          ))}
+              <p className="mt-1 leading-relaxed">
+                Once you hit the Phase 4 benchmarks consistently, you can maintain
+                your physique with 3–4 quality sessions/week, push new skill goals,
+                or switch characters in your profile while keeping all workout
+                history intact.
+              </p>
+            </div>
+          </HoloPanel>
         </div>
       )}
 

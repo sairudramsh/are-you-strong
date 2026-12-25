@@ -14,6 +14,10 @@ describe("admin character severity reports", () => {
       expect(r.averageSeverityScore).toBeLessThanOrEqual(3);
       expect(r.lastTrainingDay.exercises.length).toBeGreaterThan(0);
       expect(r.lastPlanDay.dayNumber).toBe(7);
+      expect(r.roadmap.phases).toHaveLength(4);
+      expect(r.roadmap.monthsByLevel.beginner).toBeGreaterThan(
+        r.roadmap.monthsByLevel.advanced,
+      );
     }
 
     const toji = reports.find((r) => r.characterSlug === "toji-fushiguro")!;

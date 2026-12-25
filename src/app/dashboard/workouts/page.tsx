@@ -4,6 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { CHARACTERS, getCharacterBySlug } from "@/lib/characters";
 import { generateWorkoutPlan } from "@/lib/workouts/engine";
 import {
+  generateCharacterRoadmap,
+  getCurrentRoadmapMonth,
+  type BodyTendency,
+} from "@/lib/workouts/roadmap";
+import {
   WorkoutsView,
   type RecentWorkoutLog,
 } from "@/components/workouts/WorkoutsView";
@@ -11,7 +16,7 @@ import {
 export const metadata: Metadata = {
   title: "Workouts",
   description:
-    "Your deterministic character-based workout plan with daily, weekly, and monthly views plus workout logging.",
+    "Your personalized multi-month character workout roadmap with daily, weekly, and month-by-month plans plus workout logging.",
 };
 
 export default async function WorkoutsPage() {
@@ -28,7 +33,7 @@ export default async function WorkoutsPage() {
     await Promise.all([
       supabase
         .from("user_characters")
-        .select("characters(slug)")
+        .select("selected_at, characters(slug)")
         .eq("user_id", user.id)
         .eq("is_active", true)
         .maybeSingle(),
@@ -76,35 +81,67 @@ export default async function WorkoutsPage() {
       ? experienceRaw
       : "beginner";
 
+  const equipmentPrimary =
+    Array.isArray(assessment?.equipment) && assessment.equipment.length > 0
+      ? assessment.equipment
+      : ["none"];
+  const homeEquipmentDetails = Array.isArray(assessment?.home_equipment_details)
+    ? assessment.home_equipment_details
+    : [];
+  const minutesPerDay = assessment?.minutes_per_day ?? 60;
+  const trainingDays =
+    Array.isArray(assessment?.training_days) &&
+    assessment.training_days.length > 0
+      ? assessment.training_days
+      : [1, 2, 3, 5, 6];
+  const bodyTendency =
+    (assessment?.body_tendency as BodyTendency) ?? null;
+  const medicalClearanceRequired = Boolean(assessment?.medical_clearance_required);
+  const medicalClearanceConfirmed = Boolean(assessment?.medical_clearance_confirmed);
+
   const plan = generateWorkoutPlan({
     characterSlug: character.slug,
     experienceLevel,
-    equipmentPrimary:
-      Array.isArray(assessment?.equipment) && assessment.equipment.length > 0
-        ? assessment.equipment
-        : ["none"],
-    homeEquipmentDetails: Array.isArray(assessment?.home_equipment_details)
-      ? assessment.home_equipment_details
-      : [],
-    minutesPerDay: assessment?.minutes_per_day ?? 60,
-    trainingDays:
-      Array.isArray(assessment?.training_days) &&
-      assessment.training_days.length > 0
-        ? assessment.training_days
-        : [1, 2, 3, 5, 6],
+    equipmentPrimary,
+    homeEquipmentDetails,
+    minutesPerDay,
+    trainingDays,
     injuriesAndLimitationsText: limitationsText,
     excludedExercises: Array.isArray(assessment?.excluded_exercises)
       ? assessment.excluded_exercises
       : [],
-    medicalClearanceRequired: Boolean(assessment?.medical_clearance_required),
-    medicalClearanceConfirmed: Boolean(assessment?.medical_clearance_confirmed),
-    bodyTendency:
-      (assessment?.body_tendency as
-        | "hard_gainer"
-        | "easy_gainer"
-        | "fluctuating"
-        | null) ?? null,
+    medicalClearanceRequired,
+    medicalClearanceConfirmed,
+    bodyTendency,
   });
+
+  const roadmap = generateCharacterRoadmap({
+    characterSlug: character.slug,
+    experienceLevel,
+    heightCm:
+      assessment?.height_cm !== null && assessment?.height_cm !== undefined
+        ? Number(assessment.height_cm)
+        : null,
+    weightKg:
+      assessment?.weight_kg !== null && assessment?.weight_kg !== undefined
+        ? Number(assessment.weight_kg)
+        : null,
+    goals: Array.isArray(assessment?.goals) ? assessment.goals : [],
+    primaryGoal: assessment?.primary_goal ?? null,
+    bodyTendency,
+    equipmentPrimary,
+    homeEquipmentDetails,
+    minutesPerDay,
+    trainingDaysCount: trainingDays.length,
+    hasLimitations: limitationsText.trim().length > 0,
+    medicalClearanceRequired,
+    medicalClearanceConfirmed,
+  });
+
+  const currentMonthNumber = getCurrentRoadmapMonth(
+    activeCharRow?.selected_at ?? null,
+    roadmap.estimatedMonths,
+  );
 
   const jsDay = new Date().getDay(); // 0=Sun..6=Sat
   const todayDayOfWeek = jsDay === 0 ? 7 : jsDay;
@@ -126,6 +163,8 @@ export default async function WorkoutsPage() {
   return (
     <WorkoutsView
       plan={plan}
+      roadmap={roadmap}
+      currentMonthNumber={currentMonthNumber}
       character={character}
       todayDayOfWeek={todayDayOfWeek}
       recentLogs={recentLogs}

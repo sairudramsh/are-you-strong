@@ -106,9 +106,9 @@ on conflict (user_id, role) do nothing;`}
           </h1>
           <p className="mt-1 text-xs text-slate-400">
             Review every character&apos;s exercise difficulty distribution, peak
-            volume day, last active training day, and final day (Day 7) of the
-            weekly plan to guide balance changes. No user health data or private
-            photos are accessible here.
+            volume day, repeating weekly template (last training day &amp; Day 7),
+            and full multi-month progression arc (Beg / Int / Adv estimated months).
+            No user health data or private photos are accessible here.
           </p>
         </div>
       </div>
@@ -156,6 +156,7 @@ on conflict (user_id, role) do nothing;`}
                 <th className="py-2.5 pr-4">Beg / Int / Adv</th>
                 <th className="py-2.5 pr-4">Total Sets/Wk</th>
                 <th className="py-2.5 pr-4">Peak Day</th>
+                <th className="py-2.5 pr-4">Full Arc (Beg / Int / Adv)</th>
                 <th className="py-2.5 pr-4">Last Training Day</th>
                 <th className="py-2.5">Last Day (Day 7)</th>
               </tr>
@@ -197,6 +198,11 @@ on conflict (user_id, role) do nothing;`}
                   <td className="py-3 pr-4 font-mono">{r.totalSetsPerWeek}</td>
                   <td className="py-3 pr-4">
                     {DAY_NAMES[r.peakDay.dayNumber - 1]} ({r.peakDay.sets} sets)
+                  </td>
+                  <td className="py-3 pr-4 font-mono text-purple-200">
+                    {r.roadmap.monthsByLevel.beginner}m /{" "}
+                    {r.roadmap.monthsByLevel.intermediate}m /{" "}
+                    {r.roadmap.monthsByLevel.advanced}m
                   </td>
                   <td className="py-3 pr-4">
                     Day {r.lastTrainingDay.dayNumber} (
@@ -280,12 +286,47 @@ on conflict (user_id, role) do nothing;`}
             </ul>
 
             <p className="mt-4 border-t border-white/10 pt-3 text-[11px] text-slate-400">
-              Final calendar day of plan (Day {r.lastPlanDay.dayNumber}):{" "}
+              Final calendar day of weekly template (Day {r.lastPlanDay.dayNumber}):{" "}
               <strong className="text-emerald-300">
                 {r.lastPlanDay.title}
               </strong>
               {r.lastPlanDay.isRestDay ? " (Protected Rest)" : ""}
             </p>
+
+            {/* Full Multi-Month Progression Arc */}
+            <div className="mt-4 border-t border-white/10 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-purple-300">
+                  Full Multi-Month Roadmap · {r.roadmap.arcTitle}
+                </p>
+                <span className="font-mono text-[10px] text-slate-400">
+                  Beg {r.roadmap.monthsByLevel.beginner}m · Int{" "}
+                  {r.roadmap.monthsByLevel.intermediate}m · Adv{" "}
+                  {r.roadmap.monthsByLevel.advanced}m
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Target (Intermediate baseline, gym, 5 days/wk):{" "}
+                <span className="text-slate-200">{r.roadmap.finalGoalSummary}</span>
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {r.roadmap.phases.map((p) => (
+                  <div
+                    key={p.phaseNumber}
+                    className="border border-white/10 bg-[#050916]/80 p-2.5 text-[11px]"
+                  >
+                    <p className="font-hud font-bold uppercase text-sky-300">
+                      Phase {p.phaseNumber} · Mo {p.startMonth}
+                      {p.endMonth > p.startMonth ? `–${p.endMonth}` : ""}
+                    </p>
+                    <p className="mt-0.5 font-semibold text-white">{p.title}</p>
+                    <p className="mt-1 text-[10px] leading-snug text-slate-400">
+                      Checkpoint: {p.checkpoint}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </HoloPanel>
         ))}
       </div>

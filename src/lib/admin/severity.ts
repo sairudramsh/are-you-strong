@@ -1,5 +1,6 @@
 import { getCharacterBySlug } from "../characters";
 import { getExerciseBySlug, type ExerciseDifficulty } from "../workouts/exercises";
+import { generateCharacterRoadmap } from "../workouts/roadmap";
 import { CHARACTER_WORKOUT_TEMPLATES } from "../workouts/templates";
 
 export interface CharacterSeverityReport {
@@ -38,6 +39,23 @@ export interface CharacterSeverityReport {
     title: string;
     isRestDay: boolean;
     exerciseCount: number;
+  };
+  /** Multi-month roadmap summary across experience levels */
+  roadmap: {
+    arcTitle: string;
+    monthsByLevel: {
+      beginner: number;
+      intermediate: number;
+      advanced: number;
+    };
+    finalGoalSummary: string;
+    phases: {
+      phaseNumber: number;
+      title: string;
+      startMonth: number;
+      endMonth: number;
+      checkpoint: string;
+    }[];
   };
 }
 
@@ -108,6 +126,28 @@ export function buildCharacterSeverityReports(): CharacterSeverityReport[] {
     const lastActive = activeDays[activeDays.length - 1] ?? template.days[0]!;
     const lastDay = template.days[template.days.length - 1]!;
 
+    const begRoadmap = generateCharacterRoadmap({
+      characterSlug: template.characterSlug,
+      experienceLevel: "beginner",
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDaysCount: trainingDaysCount,
+    });
+    const intRoadmap = generateCharacterRoadmap({
+      characterSlug: template.characterSlug,
+      experienceLevel: "intermediate",
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDaysCount: trainingDaysCount,
+    });
+    const advRoadmap = generateCharacterRoadmap({
+      characterSlug: template.characterSlug,
+      experienceLevel: "advanced",
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDaysCount: trainingDaysCount,
+    });
+
     return {
       characterSlug: template.characterSlug,
       characterName: character?.name ?? template.characterSlug,
@@ -144,6 +184,22 @@ export function buildCharacterSeverityReports(): CharacterSeverityReport[] {
         title: lastDay.title,
         isRestDay: lastDay.isRestDay,
         exerciseCount: lastDay.slots.length,
+      },
+      roadmap: {
+        arcTitle: intRoadmap.arcTitle,
+        monthsByLevel: {
+          beginner: begRoadmap.estimatedMonths,
+          intermediate: intRoadmap.estimatedMonths,
+          advanced: advRoadmap.estimatedMonths,
+        },
+        finalGoalSummary: intRoadmap.finalGoalSummary,
+        phases: intRoadmap.phases.map((p) => ({
+          phaseNumber: p.phaseNumber,
+          title: p.title,
+          startMonth: p.startMonth,
+          endMonth: p.endMonth,
+          checkpoint: p.checkpoint,
+        })),
       },
     };
   });
