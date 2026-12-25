@@ -35,7 +35,7 @@ Accept: allergy and diet filters tested; calorie limits enforced.
 Accept: empty states correct; deleting an account removes its data and files.
 
 ## Phase 8: Admin
-- [ ] Management screens and analytics
+- [x] Management screens (characters, exercises, foods, achievements, game config) and strictly anonymous aggregate analytics
 Accept: ordinary users are blocked on the server.
 
 ## Phase 9: Hardening and release
@@ -65,4 +65,5 @@ Accept: all tests pass and known limitations are listed.
   - To grant yourself admin access in Supabase SQL Editor:
     `insert into public.user_roles (user_id, role) values ('<YOUR_USER_UUID>', 'admin') on conflict (user_id, role) do nothing;`
   - **Open owner note:** Add `SUPABASE_SERVICE_ROLE_KEY` directly into `.env.local` (never paste in chat) to enable full `DELETE /api/account` execution locally and in production.
+- **Phase 8 (Admin Management Screens & Analytics):** Added migration `20261226000001_phase8_admin_grants_and_analytics.sql` granting catalogue writes to `authenticated` (enforced strictly to admins by existing `*_admin_write` RLS policies) and creating `get_admin_aggregate_analytics()` RPC (strictly anonymous counts only — zero emails, health data, or private photos). Built `requireAdmin()` server guard (`src/lib/admin/auth.ts`), Zod schemas (`src/lib/validation/admin.ts` + tests), real Server Actions (`src/app/admin/actions.ts`), and 6-tab `<AdminConsole />` (`Overview & Severity` with Recharts popularity chart & Phase 1→4 ramps + Final Program Days, `Characters`, `Exercises`, `Foods`, `Achievements`, `Game Config`).
 - **Deployment status:** Pushed to GitHub; Vercel deployment intentionally held on standby per owner instruction.
