@@ -331,6 +331,12 @@ export default async function DashboardPage() {
 
           <div className="flex flex-wrap gap-2.5">
             <Link
+              href="/dashboard/workouts"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-400/60 bg-emerald-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-emerald-100 transition hover:bg-emerald-500/25"
+            >
+              Start Workout
+            </Link>
+            <Link
               href="/onboarding?edit=1"
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-400/50 bg-sky-500/10 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-200 transition hover:border-sky-300"
             >
@@ -350,10 +356,11 @@ export default async function DashboardPage() {
       <div className="flex items-start gap-3 border border-sky-400/20 bg-sky-500/5 px-5 py-4 text-xs leading-relaxed text-slate-300">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
         <p>
-          <strong className="text-sky-200">Phase 3 Active:</strong> Saved
-          8-step onboarding wizard, health screening &amp; consent, and
-          character-specific Awakening Quest are live. Next up:{" "}
-          <strong>Phase 4 (Deterministic Workout Engine &amp; Exercise Library)</strong>.
+          <strong className="text-sky-200">Phase 4 Active:</strong>{" "}
+          Deterministic workout engine (40 seeded exercises, 6 distinct
+          character templates, equipment &amp; limitation substitution, gentle
+          activity safety mode, and workout logging) is live. Next up:{" "}
+          <strong>Phase 5 (Daily Quests, Deadlines, XP &amp; Streaks)</strong>.
         </p>
       </div>
     </div>
