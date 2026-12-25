@@ -59,18 +59,17 @@ export function SoundToggle({ className }: SoundToggleProps) {
       }
       title={enabled ? "System SFX: On" : "System SFX: Off"}
       className={cn(
-        "inline-flex items-center gap-1.5 border border-sky-400/25 bg-[#081022]/80 px-2.5 py-1.5 font-hud text-xs font-semibold uppercase tracking-[0.14em] text-slate-300 transition hover:border-sky-400/60 hover:text-sky-200",
+        "inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#080e1f]/65 text-slate-300 backdrop-blur-md transition hover:border-purple-400/60 hover:text-purple-200",
         enabled &&
-          "border-sky-400/60 text-sky-300 shadow-[0_0_16px_-6px_rgba(56,189,248,0.65)]",
+          "border-purple-400/70 bg-purple-500/20 text-purple-200 shadow-[0_0_18px_-5px_rgba(168,85,247,0.85)]",
         className,
       )}
     >
       {enabled ? (
-        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+        <Volume2 className="h-4 w-4" aria-hidden="true" />
       ) : (
-        <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+        <VolumeX className="h-4 w-4" aria-hidden="true" />
       )}
-      <span className="hidden sm:inline">{enabled ? "SFX ON" : "SFX OFF"}</span>
     </button>
   );
 }

@@ -49,5 +49,6 @@ Accept: all tests pass and known limitations are listed.
 - **Demo data:** The System Status Window preview on `/` is explicitly labeled `DEMO PREVIEW DATA` and uses real math from `src/lib/game-rules.ts`.
 - **Sound effects:** Optional subtle Web Audio synthesizer (`src/lib/sound.ts`), off by default, never autoplays.
 - **Visual polish verified:** Fixed radar chart right-side label clipping (`Endurance`), header label spacing on `/characters`, stretched roster card heights under difficulty filters, and mid-width navbar breakpoint (`lg:`).
+- **Opening hero redesign:** Updated `/` and navbar to match owner's reference layout using a 100% original generated 16:9 dark anime-RPG silhouette backdrop (`public/images/hero-bg.jpg`), `Permanent Marker` brush headline (`ARE YOU STRONG?`), floating purple-pill navbar, hexagonal glowing primary CTA, and 6-item bottom translucent feature strip.
 - **Open items for Phase 2:** Owner to create Supabase project and place `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (never in chat), and confirm default rules (18+, medical clearance flow, Indian Food Composition Tables / INR).
 - **Deployment status:** Pushed to GitHub; Vercel deployment intentionally held on standby per owner instruction.

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -8,26 +9,40 @@ import {
   Award,
   Brain,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Dumbbell,
   Flame,
   HeartPulse,
+  Layers,
+  LayoutGrid,
   LineChart,
   Lock,
   Salad,
+  Shield,
   ShieldCheck,
   Sparkles,
   Swords,
   Target,
+  TrendingUp,
+  Trophy,
   UserCheck,
 } from "lucide-react";
 import { CHARACTERS, DIFFICULTY_STYLES } from "@/lib/characters";
 import { calculateLevelProgress, DEFAULT_XP_CONFIG } from "@/lib/game-rules";
 import { CharacterEmblem } from "./CharacterEmblem";
-import { HeroSilhouette } from "./HeroSilhouette";
 import { HoloPanel } from "./HoloPanel";
 import { ParticleField } from "./ParticleField";
 import { cn } from "@/lib/utils";
+
+const HERO_STRIP_FEATURES = [
+  { label: "Personalized Training", icon: Dumbbell },
+  { label: "Character-Based Meal Plans", icon: Salad },
+  { label: "Daily Quests", icon: Layers },
+  { label: "Track Progress", icon: TrendingUp },
+  { label: "Levels & Ranks", icon: Shield },
+  { label: "Achievements & Rewards", icon: Trophy },
+] as const;
 
 const HOW_IT_WORKS = [
   {
@@ -111,83 +126,149 @@ const DEMO_STATUS = calculateLevelProgress(2450);
 export function LandingContent() {
   return (
     <div className="relative overflow-hidden">
-      {/* HERO */}
-      <section className="relative border-b border-sky-400/15 pb-16 pt-12 sm:pb-24 sm:pt-16 lg:pb-28 lg:pt-20">
+      {/* FULL-BLEED OPENING HERO */}
+      <section className="relative flex min-h-screen flex-col justify-between overflow-hidden border-b border-purple-400/20 bg-[#03060d]">
+        {/* Original generated dark anime-RPG backdrop */}
+        <Image
+          src="/images/hero-bg.jpg"
+          alt="Original silhouetted warriors divided by electric blue light shafts above a lone cloaked athlete standing before a glowing violet portal"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-top"
+        />
+
+        {/* Atmospheric vignette overlays so silhouettes glow & headline pops */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_72%_52%_at_50%_54%,rgba(5,7,18,0.78)_0%,rgba(4,6,15,0.34)_58%,rgba(3,6,13,0.74)_100%)]"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#03060d] via-[#050714]/82 to-transparent"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#03060d]/85 via-[#03060d]/35 to-transparent"
+          aria-hidden="true"
+        />
+
         <ParticleField />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: "easeOut" }}
-            className="lg:col-span-7"
+
+        {/* Spacer for floating navbar */}
+        <div className="h-[76px] shrink-0" aria-hidden="true" />
+
+        {/* Centered Hero Content */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-4 pb-8 pt-24 text-center sm:px-6 sm:pt-32 lg:pt-36"
+        >
+          <h1
+            className="select-none text-[clamp(2.6rem,7.8vw,6.2rem)] leading-[1.0] tracking-[0.04em]"
+            style={{ fontFamily: "var(--font-brush)" }}
           >
-            <div className="inline-flex items-center gap-2 border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.26em] text-sky-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" />
-              System Online · Prove Yourself
-            </div>
+            <span className="hero-white-glow mr-4 inline-block -skew-x-6 text-[#f8fafc] sm:mr-8">
+              ARE YOU
+            </span>
+            <span className="hero-purple-glow inline-block -skew-x-6 bg-gradient-to-b from-[#e9d5ff] via-[#c084fc] to-[#7c3aed] bg-clip-text text-transparent">
+              STRONG?
+            </span>
+          </h1>
 
-            <h1 className="holo-glow-text mt-6 font-display text-4xl font-extrabold uppercase leading-[1.08] tracking-[0.06em] text-[#eef6ff] sm:text-5xl lg:text-6xl">
-              ARE YOU{" "}
-              <span className="bg-gradient-to-r from-sky-300 via-blue-400 to-purple-400 bg-clip-text text-transparent">
-                STRONG?
-              </span>
-            </h1>
-
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Your journey begins with a single decision. Choose your character.
-              Accept your missions. Transform yourself.
+          {/* Flanked horizontal line subtitle */}
+          <div className="mt-4 flex w-full max-w-lg items-center justify-center gap-4">
+            <span className="h-px flex-1 bg-gradient-to-r from-transparent via-purple-300/60 to-purple-300/80" />
+            <p className="font-hud text-xs font-semibold uppercase tracking-[0.42em] text-slate-100/90 sm:text-sm">
+              Prove Yourself.
             </p>
+            <span className="h-px flex-1 bg-gradient-to-l from-transparent via-purple-300/60 to-purple-300/80" />
+          </div>
 
-            <p className="mt-3 max-w-xl border-l-2 border-purple-400/60 pl-4 text-sm italic text-slate-400">
-              &ldquo;You are not here to watch someone else become stronger. You
-              are here to become stronger yourself.&rdquo;
-            </p>
+          <p className="mt-4 text-base font-bold tracking-[0.01em] text-[#f5f8ff] drop-shadow-[0_2px_12px_rgba(3,6,13,0.9)] sm:text-lg">
+            Your body. Your arc. Your evolution.
+          </p>
+          <p className="mt-1.5 max-w-xl text-xs font-medium text-slate-200/85 drop-shadow-[0_2px_10px_rgba(3,6,13,0.9)] sm:text-sm">
+            Choose your character. Accept your missions. Train in real life.
+            Become stronger.
+          </p>
 
-            <div className="mt-9 flex flex-wrap gap-4">
-              <Link
-                href="/register"
-                className="group inline-flex items-center gap-2.5 border border-sky-400/80 bg-gradient-to-r from-sky-500/30 via-blue-600/30 to-purple-600/35 px-7 py-3.5 font-hud text-sm font-bold uppercase tracking-[0.22em] text-[#eef6ff] shadow-[0_0_30px_-8px_rgba(56,189,248,0.9)] transition hover:from-sky-500/45 hover:to-purple-600/50"
-              >
+          {/* Primary Hexagonal Glowing CTA + Secondary Pill */}
+          <div className="mt-7 flex flex-col items-center gap-3">
+            <Link
+              href="/register"
+              className="hex-cta-outer group relative inline-flex bg-gradient-to-r from-sky-400 via-blue-400 to-purple-400 p-[2px] shadow-[0_0_32px_-4px_rgba(56,189,248,0.85),0_0_46px_-10px_rgba(168,85,247,0.85)] transition duration-200 hover:scale-[1.03] hover:shadow-[0_0_40px_-2px_rgba(56,189,248,0.95),0_0_54px_-6px_rgba(168,85,247,0.95)]"
+            >
+              <span className="hex-cta-inner inline-flex items-center gap-2 bg-gradient-to-r from-[#0e2a5c]/95 via-[#2a1f6e]/95 to-[#461a7e]/95 px-10 py-3.5 font-hud text-sm font-bold uppercase tracking-[0.22em] text-white transition group-hover:from-[#123775] group-hover:to-[#562099] sm:px-14 sm:text-[15px]">
                 Start Your Journey
-                <ArrowRight
-                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                <ChevronRight
+                  className="h-4 w-4 text-sky-200 transition-transform group-hover:translate-x-1"
                   aria-hidden="true"
                 />
-              </Link>
-              <Link
-                href="/characters"
-                className="inline-flex items-center gap-2 border border-sky-400/30 bg-[#081022]/85 px-7 py-3.5 font-hud text-sm font-semibold uppercase tracking-[0.22em] text-sky-200 transition hover:border-sky-400/65 hover:bg-sky-500/10"
-              >
-                Explore Characters
-              </Link>
-            </div>
+              </span>
+            </Link>
 
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 font-hud text-xs uppercase tracking-[0.18em] text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                Safety-Screened (18+)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Brain className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                Deterministic Engine
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Lock className="h-3.5 w-3.5 text-purple-300" aria-hidden="true" />
-                Row-Level Privacy
-              </span>
-            </div>
-          </motion.div>
+            <Link
+              href="/characters"
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-[#070b18]/72 px-7 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.2em] text-slate-100 backdrop-blur-md transition hover:border-purple-400/70 hover:bg-[#121933]/85"
+            >
+              Explore Characters
+              <LayoutGrid className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+            </Link>
+          </div>
+        </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.65, ease: "easeOut", delay: 0.08 }}
-            className="lg:col-span-5"
-          >
-            <HeroSilhouette />
-          </motion.div>
+        {/* Bottom Translucent 6-Item Feature Strip */}
+        <div className="relative z-10 mt-6 border-t border-white/10 bg-[#050712]/78 backdrop-blur-md">
+          <div className="mx-auto grid max-w-6xl grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+            {HERO_STRIP_FEATURES.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <a
+                  key={item.label}
+                  href="#features"
+                  className={cn(
+                    "group flex flex-col items-center justify-start gap-2.5 border-b border-white/10 px-3 py-5 text-center transition hover:bg-purple-500/10 lg:border-b-0",
+                    idx !== 0 && "lg:border-l lg:border-white/10",
+                    idx % 2 === 1 && "border-l border-white/10 sm:border-l-0",
+                    idx >= 4 && "border-b-0",
+                  )}
+                >
+                  <Icon
+                    className="h-5 w-5 text-sky-200/90 drop-shadow-[0_0_8px_rgba(56,189,248,0.55)] transition-transform group-hover:-translate-y-0.5 group-hover:text-purple-200"
+                    aria-hidden="true"
+                  />
+                  <span className="font-hud text-[11px] font-bold uppercase leading-tight tracking-[0.14em] text-slate-100/90">
+                    {item.label}
+                  </span>
+                </a>
+              );
+            })}
+          </div>
         </div>
       </section>
+
+      {/* TRUST STRIP */}
+      <div className="border-b border-sky-400/10 bg-[#040711]/90">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-8 gap-y-2 px-4 py-3.5 font-hud text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400 sm:px-6 lg:px-8">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+            Safety-Screened (18+)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Brain className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+            Deterministic Rule Engine
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5 text-purple-300" aria-hidden="true" />
+            Row-Level Privacy (RLS)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <HeartPulse className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+            Rest Days Never Penalised
+          </span>
+        </div>
+      </div>
 
       {/* DEMO SYSTEM WINDOW PREVIEW */}
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
@@ -200,7 +281,7 @@ export function LandingContent() {
                   System Status Window
                 </h2>
                 <p className="font-hud text-xs uppercase tracking-[0.18em] text-slate-400">
-                  Interface preview using real XP & rank math
+                  Interface preview using real XP &amp; rank math
                 </p>
               </div>
             </div>
@@ -274,7 +355,7 @@ export function LandingContent() {
                   100% CLEAR
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Every quest item checked & session report logged
+                  Every quest item checked &amp; session report logged
                 </p>
                 <p className="mt-3 font-hud text-xs font-semibold text-purple-300">
                   +{DEFAULT_XP_CONFIG.allQuestItemsCompleted} XP bonus
@@ -302,7 +383,7 @@ export function LandingContent() {
       {/* HOW IT WORKS */}
       <section
         id="how-it-works"
-        className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 lg:px-8"
       >
         <div className="max-w-2xl">
           <p className="font-hud text-xs font-bold uppercase tracking-[0.28em] text-sky-300">
@@ -323,7 +404,7 @@ export function LandingContent() {
             return (
               <div
                 key={item.step}
-                className="group relative border border-sky-400/18 bg-[#070d1b]/80 p-5 transition hover:border-sky-400/50"
+                className="group relative border border-sky-400/18 bg-[#070d1b]/80 p-5 transition hover:border-purple-400/55"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-display text-xs font-bold tracking-[0.2em] text-purple-300">
@@ -365,7 +446,7 @@ export function LandingContent() {
             </div>
             <Link
               href="/characters"
-              className="inline-flex items-center gap-2 border border-sky-400/35 px-4 py-2 font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-200 transition hover:border-sky-400/75 hover:bg-sky-500/10"
+              className="inline-flex items-center gap-2 border border-purple-400/45 bg-purple-500/10 px-4 py-2 font-hud text-xs font-bold uppercase tracking-[0.18em] text-purple-200 transition hover:border-purple-400/80 hover:bg-purple-500/20"
             >
               Open Full Codex
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -377,7 +458,7 @@ export function LandingContent() {
               <Link
                 key={character.slug}
                 href="/characters"
-                className="group holo-panel flex h-full flex-col p-6 transition hover:-translate-y-0.5 hover:border-sky-400/55"
+                className="group holo-panel flex h-full flex-col p-6 transition hover:-translate-y-0.5 hover:border-purple-400/60"
               >
                 <div className="flex items-start justify-between gap-3">
                   <CharacterEmblem
@@ -397,7 +478,7 @@ export function LandingContent() {
                 <p className="mt-4 font-hud text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
                   {character.franchise}
                 </p>
-                <h3 className="mt-1 font-display text-lg font-bold uppercase tracking-[0.06em] text-[#eef6ff] group-hover:text-sky-200">
+                <h3 className="mt-1 font-display text-lg font-bold uppercase tracking-[0.06em] text-[#eef6ff] group-hover:text-purple-200">
                   {character.name}
                 </h3>
                 <p className="mt-1 font-hud text-xs font-semibold uppercase tracking-[0.14em] text-sky-300/90">
@@ -407,9 +488,12 @@ export function LandingContent() {
                   {character.emphasisSummary}.
                 </p>
 
-                <div className="mt-5 flex items-center justify-between border-t border-slate-800/80 pt-3 font-hud text-xs font-semibold uppercase tracking-[0.18em] text-slate-300 group-hover:text-sky-300">
+                <div className="mt-5 flex items-center justify-between border-t border-slate-800/80 pt-3 font-hud text-xs font-semibold uppercase tracking-[0.18em] text-slate-300 group-hover:text-purple-200">
                   <span>Inspect Split</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </div>
               </Link>
             ))}
@@ -418,7 +502,10 @@ export function LandingContent() {
       </section>
 
       {/* FEATURES */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section
+        id="features"
+        className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 lg:px-8"
+      >
         <div className="max-w-2xl">
           <p className="font-hud text-xs font-bold uppercase tracking-[0.28em] text-sky-300">
             System Architecture
@@ -438,7 +525,7 @@ export function LandingContent() {
             return (
               <div
                 key={feature.title}
-                className="border border-sky-400/18 bg-[#070d1b]/80 p-6 transition hover:border-sky-400/45"
+                className="border border-sky-400/18 bg-[#070d1b]/80 p-6 transition hover:border-purple-400/50"
               >
                 <Icon className={cn("h-6 w-6", feature.accent)} aria-hidden="true" />
                 <h3 className="mt-4 font-display text-sm font-bold uppercase tracking-[0.08em] text-[#eef6ff]">
@@ -457,11 +544,11 @@ export function LandingContent() {
       <section className="mx-auto max-w-7xl px-4 pb-8 pt-6 sm:px-6 lg:px-8">
         <HoloPanel className="overflow-hidden px-6 py-14 text-center sm:px-12 sm:py-16">
           <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_50%,rgba(56,189,248,0.12),transparent_70%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_50%,rgba(168,85,247,0.16),transparent_70%)]"
             aria-hidden="true"
           />
           <div className="relative mx-auto max-w-2xl">
-            <UserCheck className="mx-auto h-8 w-8 text-sky-300" aria-hidden="true" />
+            <UserCheck className="mx-auto h-8 w-8 text-purple-300" aria-hidden="true" />
             <p className="mt-4 font-hud text-xs font-bold uppercase tracking-[0.28em] text-purple-300">
               Your Body. Your Arc. Your Evolution.
             </p>
@@ -475,14 +562,16 @@ export function LandingContent() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 border border-sky-400/80 bg-gradient-to-r from-sky-500/35 to-purple-600/40 px-7 py-3.5 font-hud text-sm font-bold uppercase tracking-[0.22em] text-[#eef6ff] shadow-[0_0_28px_-8px_rgba(56,189,248,0.9)] transition hover:from-sky-500/50 hover:to-purple-600/55"
+                className="hex-cta-outer inline-flex bg-gradient-to-r from-sky-400 via-blue-400 to-purple-400 p-[2px] shadow-[0_0_28px_-6px_rgba(168,85,247,0.85)] transition hover:scale-[1.03]"
               >
-                Start Your Journey
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <span className="hex-cta-inner inline-flex items-center gap-2 bg-gradient-to-r from-[#0e2a5c] via-[#2a1f6e] to-[#461a7e] px-10 py-3 font-hud text-xs font-bold uppercase tracking-[0.22em] text-white">
+                  Start Your Journey
+                  <ChevronRight className="h-4 w-4 text-sky-200" aria-hidden="true" />
+                </span>
               </Link>
               <Link
                 href="/about"
-                className="border border-sky-400/30 bg-[#081022]/85 px-7 py-3.5 font-hud text-sm font-semibold uppercase tracking-[0.22em] text-sky-200 transition hover:border-sky-400/65"
+                className="rounded-full border border-white/25 bg-[#081022]/85 px-7 py-3 font-hud text-xs font-semibold uppercase tracking-[0.2em] text-slate-100 transition hover:border-purple-400/65"
               >
                 Read Our Safety Code
               </Link>

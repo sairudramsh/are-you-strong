@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Orbitron, Rajdhani } from "next/font/google";
+import { Inter, Orbitron, Permanent_Marker, Rajdhani } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { MotionProvider } from "@/components/MotionProvider";
 import { Navbar } from "@/components/Navbar";
@@ -22,6 +22,13 @@ const rajdhani = Rajdhani({
   subsets: ["latin"],
   variable: "--font-rajdhani",
   weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+const permanentMarker = Permanent_Marker({
+  subsets: ["latin"],
+  variable: "--font-brush",
+  weight: ["400"],
   display: "swap",
 });
 
@@ -55,7 +62,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${orbitron.variable} ${rajdhani.variable}`}
+      className={`${inter.variable} ${orbitron.variable} ${rajdhani.variable} ${permanentMarker.variable}`}
     >
       <body className="ays-backdrop ays-scanlines font-sans antialiased">
         <MotionProvider>

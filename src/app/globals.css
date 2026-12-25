@@ -39,6 +39,7 @@
   --color-holo-purple: var(--accent-purple);
   --font-display: var(--font-orbitron), ui-sans-serif, system-ui, sans-serif;
   --font-hud: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
+  --font-brush: var(--font-brush), var(--font-orbitron), ui-sans-serif, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -115,6 +116,28 @@ body {
   text-shadow:
     0 0 28px rgba(56, 189, 248, 0.38),
     0 0 64px rgba(124, 58, 237, 0.24);
+}
+
+.hero-purple-glow {
+  text-shadow:
+    0 0 26px rgba(168, 85, 247, 0.85),
+    0 0 60px rgba(124, 58, 237, 0.55),
+    0 6px 24px rgba(3, 6, 13, 0.9);
+}
+
+.hero-white-glow {
+  text-shadow:
+    0 4px 24px rgba(3, 6, 13, 0.92),
+    0 0 22px rgba(226, 232, 240, 0.28);
+}
+
+/* Chamfered hexagonal pill button for opening hero CTA */
+.hex-cta-outer {
+  clip-path: polygon(22px 0%, calc(100% - 22px) 0%, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0% 50%);
+}
+
+.hex-cta-inner {
+  clip-path: polygon(20px 0%, calc(100% - 20px) 0%, 100% 50%, calc(100% - 20px) 100%, 20px 100%, 0% 50%);
 }
 
 .ays-scanlines {

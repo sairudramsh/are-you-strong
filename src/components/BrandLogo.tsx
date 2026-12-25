@@ -11,53 +11,33 @@ export function BrandLogo({ className, compact = false }: BrandLogoProps) {
     <Link
       href="/"
       className={cn(
-        "group inline-flex items-center gap-3 focus-visible:rounded-sm",
+        "group inline-flex flex-col leading-none focus-visible:rounded-sm",
         className,
       )}
       aria-label="ARE YOU STRONG? Home"
     >
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center">
-        <svg
-          viewBox="0 0 40 40"
-          className="h-9 w-9 drop-shadow-[0_0_10px_rgba(56,189,248,0.45)] transition-transform duration-300 group-hover:scale-105"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="ays-crest-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="100%" stopColor="#a855f7" />
-            </linearGradient>
-          </defs>
-          <polygon
-            points="20,2 37,11 37,29 20,38 3,29 3,11"
-            fill="rgba(7,13,27,0.9)"
-            stroke="url(#ays-crest-grad)"
-            strokeWidth="1.8"
-          />
-          <path
-            d="M20 9 L29 27 L24.5 27 L20 17.5 L15.5 27 L11 27 Z"
-            fill="url(#ays-crest-grad)"
-          />
-          <line
-            x1="15"
-            y1="23.5"
-            x2="25"
-            y2="23.5"
-            stroke="#03060d"
-            strokeWidth="1.8"
-          />
-        </svg>
-      </span>
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-sm font-bold tracking-[0.18em] text-[#eef6ff] sm:text-[15px]">
+      <span className="inline-flex items-start gap-1">
+        <span className="font-display text-2xl font-extrabold italic tracking-[0.06em] text-[#f5f8ff] drop-shadow-[0_0_14px_rgba(168,85,247,0.45)] transition group-hover:text-sky-100">
           AYS
         </span>
-        {!compact && (
-          <span className="font-hud text-[10px] font-semibold uppercase tracking-[0.26em] text-sky-300/80">
-            Prove Yourself
-          </span>
-        )}
+        <svg
+          viewBox="0 0 18 14"
+          className="mt-0.5 h-3 w-3.5 text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,0.9)]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 11 L4 4 L9 8 L14 4 L16 11 Z" />
+        </svg>
       </span>
+      {!compact && (
+        <span className="mt-0.5 font-hud text-[9.5px] font-bold uppercase tracking-[0.22em] text-slate-200/85">
+          Are You Strong?
+        </span>
+      )}
     </Link>
   );
 }
