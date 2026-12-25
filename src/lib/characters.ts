@@ -79,8 +79,8 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "168, 85, 247",
     accentGradient: "from-purple-500/35 via-violet-600/20 to-indigo-900/40",
     badgeClass: "border-purple-400/50 bg-purple-500/15 text-purple-200",
-    imagePath: null,
-    artworkPath: "/images/characters/sung-jin-woo.jpg",
+    imagePath: "/images/characters/sung-jin-woo.png",
+    artworkPath: "/images/characters/sung-jin-woo.png",
     introduction:
       "Built for those starting from the bottom who refuse to stay there. Steady daily volume, disciplined progression, and calm composure under fatigue.",
     physiqueInspiration:
@@ -135,8 +135,8 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "244, 63, 94",
     accentGradient: "from-rose-500/35 via-red-600/20 to-slate-950/45",
     badgeClass: "border-rose-400/50 bg-rose-500/15 text-rose-200",
-    imagePath: null,
-    artworkPath: "/images/characters/baki-hanma.jpg",
+    imagePath: "/images/characters/baki-hanma.png",
+    artworkPath: "/images/characters/baki-hanma.png",
     introduction:
       "For lifters drawn to explosive output, dense musculature, and combat-ready lungs. Heavy focus on power pairing and structured boxing-style round work.",
     physiqueInspiration:
@@ -190,8 +190,8 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "99, 102, 241",
     accentGradient: "from-indigo-500/35 via-blue-600/20 to-slate-950/45",
     badgeClass: "border-indigo-400/50 bg-indigo-500/15 text-indigo-200",
-    imagePath: null,
-    artworkPath: "/images/characters/toji-fushiguro.jpg",
+    imagePath: "/images/characters/toji-fushiguro.png",
+    artworkPath: "/images/characters/toji-fushiguro.png",
     introduction:
       "Pure physical craft with zero shortcuts. Built around crisp heavy compounds, acceleration mechanics, and rapid change-of-direction conditioning.",
     physiqueInspiration:
@@ -245,8 +245,8 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "250, 204, 21",
     accentGradient: "from-amber-400/30 via-yellow-500/18 to-slate-950/45",
     badgeClass: "border-amber-300/50 bg-amber-400/15 text-amber-200",
-    imagePath: null,
-    artworkPath: "/images/characters/saitama.jpg",
+    imagePath: "/images/characters/saitama.png",
+    artworkPath: "/images/characters/saitama.png",
     introduction:
       "Inspired by the power of showing up every single week. Clean, approachable bodyweight fundamentals paired with progressive running and cardio — never extreme or reckless.",
     physiqueInspiration:
@@ -300,8 +300,8 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "16, 185, 129",
     accentGradient: "from-emerald-500/35 via-teal-600/20 to-slate-950/45",
     badgeClass: "border-emerald-400/50 bg-emerald-500/15 text-emerald-200",
-    imagePath: null,
-    artworkPath: "/images/characters/roronoa-zoro.jpg",
+    imagePath: "/images/characters/roronoa-zoro.png",
+    artworkPath: "/images/characters/roronoa-zoro.png",
     introduction:
       "Resilience forged through heavy pulling, iron grip endurance, loaded carries, and unshakeable rotational core strength.",
     physiqueInspiration:
@@ -355,8 +355,8 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     accentRgb: "6, 182, 212",
     accentGradient: "from-cyan-500/35 via-sky-600/20 to-slate-950/45",
     badgeClass: "border-cyan-400/50 bg-cyan-500/15 text-cyan-200",
-    imagePath: null,
-    artworkPath: "/images/characters/izuku-midoriya.jpg",
+    imagePath: "/images/characters/izuku-midoriya.png",
+    artworkPath: "/images/characters/izuku-midoriya.png",
     introduction:
       "Designed for learners who love measurable skill trees, joint mobility, and resilient all-round athleticism — advancing deliberately so your body stays ready for more.",
     physiqueInspiration:

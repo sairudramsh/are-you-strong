@@ -180,10 +180,9 @@ export function CharacterSelectionPage() {
           <div className="absolute h-8 w-[42%] rounded-[50%] border border-sky-300/60 shadow-[0_0_18px_rgba(56,189,248,0.65)]" />
         </div>
 
-        {/* Honest minimal status footer beneath the stage */}
+        {/* Minimal guidance footer beneath the stage */}
         <p className="mt-4 text-center font-hud text-[11px] uppercase tracking-[0.2em] text-slate-500">
-          Original silhouette placeholders displayed · Click any character to
-          reveal profile &amp; training philosophy
+          Click any character to reveal profile &amp; training philosophy
         </p>
       </div>
 

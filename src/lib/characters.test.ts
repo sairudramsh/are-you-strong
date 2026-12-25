@@ -24,7 +24,7 @@ describe("characters catalogue", () => {
     expect(artworkPaths.size).toBe(CHARACTERS.length);
 
     for (const character of CHARACTERS) {
-      expect(character.imagePath).toBeNull();
+      expect(character.imagePath).toBe(`/images/characters/${character.slug}.png`);
       expect(character.weeklySplit).toHaveLength(7);
       expect(character.profileAttributes).toHaveLength(4);
       expect(character.awakeningLines.length).toBeGreaterThanOrEqual(3);
