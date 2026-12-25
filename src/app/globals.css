@@ -140,6 +140,28 @@ body {
   clip-path: polygon(20px 0%, calc(100% - 20px) 0%, 100% 50%, calc(100% - 20px) 100%, 20px 100%, 0% 50%);
 }
 
+/* Chamfered tall vertical display bay for character selection */
+.char-bay-frame {
+  clip-path: polygon(20px 0%, calc(100% - 20px) 0%, 100% 22px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0% calc(100% - 16px), 0% 22px);
+}
+
+.heading-bracket-left {
+  clip-path: polygon(14px 0%, 100% 0%, 100% 100%, 14px 100%, 0% 50%);
+}
+
+.heading-bracket-right {
+  clip-path: polygon(0% 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 0% 100%);
+}
+
+.char-floor-reflection {
+  background: radial-gradient(
+    ellipse 55% 65% at 50% 50%,
+    rgba(168, 85, 247, 0.25) 0%,
+    rgba(56, 189, 248, 0.14) 38%,
+    transparent 74%
+  );
+}
+
 .ays-scanlines {
   background-image: repeating-linear-gradient(
     to bottom,

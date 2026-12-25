@@ -1,0 +1,209 @@
+"use client";
+
+import { useRef, useState, useSyncExternalStore } from "react";
+import { CHARACTERS, type CharacterProfile, type CharacterSlug } from "@/lib/characters";
+import {
+  getLocalCharacterSelection,
+  persistCharacterSelection,
+  type SavedCharacterSelection,
+} from "@/lib/character-selection-store";
+import { playSystemSound } from "@/lib/sound";
+import { ParticleField } from "../ParticleField";
+import { CharacterCarousel } from "./CharacterCarousel";
+import { CharacterConfirmation } from "./CharacterConfirmation";
+import { CharacterDetailPanel } from "./CharacterDetailPanel";
+import { CharacterDisplayCard } from "./CharacterDisplayCard";
+
+const listeners = new Set<() => void>();
+let cachedSnapshotRaw: string | null = null;
+let cachedSnapshotValue: SavedCharacterSelection | null = null;
+
+function subscribeSelection(callback: () => void) {
+  listeners.add(callback);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === "ays_selected_character") callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getSelectionSnapshot(): SavedCharacterSelection | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.localStorage.getItem("ays_selected_character");
+  if (raw === cachedSnapshotRaw) return cachedSnapshotValue;
+  cachedSnapshotRaw = raw;
+  cachedSnapshotValue = getLocalCharacterSelection();
+  return cachedSnapshotValue;
+}
+
+function getServerSelectionSnapshot(): SavedCharacterSelection | null {
+  return null;
+}
+
+/**
+ * Main interactive Character Selection stage for /characters.
+ * - Initial screen is intentionally minimal (6 characters, name, anime title, platform, SELECT button).
+ * - Clicking any character triggers the dimming/focus animation + futuristic holographic detail panel.
+ * - Confirming saves selection (localStorage preview adapter until Phase 2 Supabase Auth).
+ */
+export function CharacterSelectionPage() {
+  const [selected, setSelected] = useState<CharacterProfile | null>(null);
+  const savedRecord = useSyncExternalStore(
+    subscribeSelection,
+    getSelectionSnapshot,
+    getServerSelectionSnapshot,
+  );
+  const [confirmedModalChar, setConfirmedModalChar] =
+    useState<CharacterProfile | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  const confirmedSlug: CharacterSlug | null = savedRecord?.slug ?? null;
+
+  function handleSelectCharacter(character: CharacterProfile) {
+    setSelected(character);
+    playSystemSound("click");
+  }
+
+  function handleBackToCharacters() {
+    setSelected(null);
+    playSystemSound("click");
+  }
+
+  async function handleConfirmCharacter(character: CharacterProfile) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await persistCharacterSelection(character.slug);
+      listeners.forEach((listener) => listener());
+      setSelected(null);
+      setConfirmedModalChar(character);
+      playSystemSound("questComplete");
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="relative min-h-[calc(100vh-76px)] overflow-hidden bg-[#03050c] pb-16 pt-8 sm:pt-10 lg:pb-20">
+      {/* Ambient dark futuristic arena backdrop */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_45%_at_50%_0%,rgba(124,58,237,0.22),transparent_68%),radial-gradient(ellipse_55%_45%_at_12%_28%,rgba(168,85,247,0.14),transparent_65%),radial-gradient(ellipse_55%_45%_at_88%_28%,rgba(6,182,212,0.14),transparent_65%)]"
+        aria-hidden="true"
+      />
+      {/* Faint vertical atmospheric bay beams behind the stage */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-35"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(90deg, rgba(168,85,247,0.08) 0px, rgba(168,85,247,0.08) 1px, transparent 1px, transparent 16.666%)",
+        }}
+        aria-hidden="true"
+      />
+      <ParticleField />
+
+      <div className="relative z-10 mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        {/* Heading matching reference composition */}
+        <header className="mb-10 flex flex-col items-center text-center sm:mb-12">
+          <div className="inline-flex items-center gap-3 sm:gap-5">
+            <span
+              className="hidden h-7 w-7 border-b-2 border-l-2 border-t-2 border-purple-400/75 heading-bracket-left sm:block"
+              aria-hidden="true"
+            />
+            <h1 className="font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-white drop-shadow-[0_0_24px_rgba(168,85,247,0.55)] sm:text-4xl lg:text-[42px]">
+              Character Selection
+            </h1>
+            <span
+              className="hidden h-7 w-7 border-b-2 border-r-2 border-t-2 border-sky-400/75 heading-bracket-right sm:block"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="mt-2.5 font-hud text-xs font-semibold uppercase tracking-[0.34em] text-slate-300/90 sm:text-sm">
+            Choose the path you want to walk.
+          </p>
+        </header>
+
+        {/* DESKTOP (xl+): All 6 characters side by side in landscape */}
+        <div className="hidden grid-cols-6 gap-4 xl:grid">
+          {CHARACTERS.map((character) => (
+            <CharacterDisplayCard
+              key={character.slug}
+              character={character}
+              isSelected={selected?.slug === character.slug}
+              isDimmed={selected !== null && selected.slug !== character.slug}
+              isConfirmed={confirmedSlug === character.slug}
+              onSelect={handleSelectCharacter}
+            />
+          ))}
+        </div>
+
+        {/* TABLET (md to xl): Smooth horizontal snap showcase */}
+        <div className="hidden gap-4 overflow-x-auto pb-4 snap-x snap-mandatory md:flex xl:hidden">
+          {CHARACTERS.map((character) => (
+            <div
+              key={character.slug}
+              className="w-[235px] shrink-0 snap-center"
+            >
+              <CharacterDisplayCard
+                character={character}
+                isSelected={selected?.slug === character.slug}
+                isDimmed={selected !== null && selected.slug !== character.slug}
+                isConfirmed={confirmedSlug === character.slug}
+                onSelect={handleSelectCharacter}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* MOBILE (<md): Swipeable carousel */}
+        <div className="md:hidden">
+          <CharacterCarousel
+            characters={CHARACTERS}
+            selectedSlug={selected?.slug ?? null}
+            confirmedSlug={confirmedSlug}
+            onSelect={handleSelectCharacter}
+          />
+        </div>
+
+        {/* Reflective central floor holographic ring (mirrors reference base) */}
+        <div
+          className="pointer-events-none relative mx-auto mt-10 flex h-24 w-full max-w-2xl items-center justify-center sm:mt-12"
+          aria-hidden="true"
+        >
+          <div className="char-floor-reflection absolute inset-0 rounded-full blur-xl" />
+          <div className="h-14 w-[72%] rounded-[50%] border border-purple-400/50 shadow-[0_0_32px_rgba(168,85,247,0.45),inset_0_0_24px_rgba(56,189,248,0.3)]" />
+          <div className="absolute h-8 w-[42%] rounded-[50%] border border-sky-300/60 shadow-[0_0_18px_rgba(56,189,248,0.65)]" />
+        </div>
+
+        {/* Honest minimal status footer beneath the stage */}
+        <p className="mt-4 text-center font-hud text-[11px] uppercase tracking-[0.2em] text-slate-500">
+          Original silhouette placeholders displayed · Click any character to
+          reveal profile &amp; training philosophy
+        </p>
+      </div>
+
+      {/* Selected Character Detail Panel */}
+      <CharacterDetailPanel
+        character={selected}
+        allCharacters={CHARACTERS}
+        isConfirmed={selected !== null && confirmedSlug === selected.slug}
+        isSubmitting={isSubmitting}
+        onChoose={handleConfirmCharacter}
+        onBack={handleBackToCharacters}
+        onSwitchCharacter={handleSelectCharacter}
+      />
+
+      {/* Confirmation Dialog */}
+      <CharacterConfirmation
+        character={confirmedModalChar}
+        savedRecord={savedRecord}
+        onClose={() => setConfirmedModalChar(null)}
+      />
+    </section>
+  );
+}

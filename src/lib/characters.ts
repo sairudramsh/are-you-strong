@@ -7,6 +7,7 @@ export type CharacterSlug =
   | "izuku-midoriya";
 
 export type CharacterDifficulty = "Beginner friendly" | "Intermediate" | "Hard";
+export type ProgrammeDifficulty = "Beginner" | "Intermediate" | "Advanced";
 
 export interface SplitDay {
   day: string;
@@ -22,6 +23,11 @@ export interface CharacterEmphasis {
   mobility: number;
 }
 
+export interface ProfileAttribute {
+  label: string;
+  value: number;
+}
+
 export interface CharacterProfile {
   slug: CharacterSlug;
   codeName: string;
@@ -31,11 +37,16 @@ export interface CharacterProfile {
   emphasisSummary: string;
   programmeIdentity: string;
   difficulty: CharacterDifficulty;
+  programmeDifficulty: ProgrammeDifficulty;
+  difficultyLevel: number;
   accentHex: string;
+  accentRgb: string;
   accentGradient: string;
   badgeClass: string;
-  /** Database slot for future licensed artwork. Null renders the original SVG emblem. */
+  /** Database slot for future licensed artwork. Null until supplied in Supabase. */
   imagePath: string | null;
+  /** Local original silhouette asset path (safe placeholder; replaceable with licensed art). */
+  artworkPath: string;
   introduction: string;
   physiqueInspiration: string;
   athleticTraits: string[];
@@ -44,6 +55,8 @@ export interface CharacterProfile {
   signatureFocus: string[];
   /** Programme emphasis profile (0-100 scale, not fictional canon stats). */
   emphasis: CharacterEmphasis;
+  /** Character-specific 4-bar attribute display shown ONLY after selection. */
+  profileAttributes: readonly ProfileAttribute[];
   awakeningLines: string[];
   awakeningPrompt: string;
   awakeningAcceptLine: string;
@@ -60,10 +73,14 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     emphasisSummary: "Lean muscle, functional strength, conditioning",
     programmeIdentity: "Progressive full body and conditioning",
     difficulty: "Intermediate",
-    accentHex: "#38bdf8",
-    accentGradient: "from-sky-500/30 via-blue-600/20 to-indigo-700/30",
-    badgeClass: "border-sky-400/40 bg-sky-500/10 text-sky-300",
+    programmeDifficulty: "Intermediate",
+    difficultyLevel: 3,
+    accentHex: "#a855f7",
+    accentRgb: "168, 85, 247",
+    accentGradient: "from-purple-500/35 via-violet-600/20 to-indigo-900/40",
+    badgeClass: "border-purple-400/50 bg-purple-500/15 text-purple-200",
     imagePath: null,
+    artworkPath: "/images/characters/sung-jin-woo.jpg",
     introduction:
       "Built for those starting from the bottom who refuse to stay there. Steady daily volume, disciplined progression, and calm composure under fatigue.",
     physiqueInspiration:
@@ -87,6 +104,12 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     ],
     signatureFocus: ["Progressive overload", "Balanced full-body splits", "Aerobic engine"],
     emphasis: { strength: 78, endurance: 84, agility: 74, core: 82, mobility: 72 },
+    profileAttributes: [
+      { label: "Strength", value: 82 },
+      { label: "Endurance", value: 86 },
+      { label: "Agility", value: 78 },
+      { label: "Discipline", value: 92 },
+    ],
     awakeningLines: [
       "PLAYER DETECTED",
       "ARE YOU READY?",
@@ -106,10 +129,14 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     emphasisSummary: "Muscle, explosive strength, combat conditioning",
     programmeIdentity: "Strength, power and boxing rounds",
     difficulty: "Hard",
+    programmeDifficulty: "Advanced",
+    difficultyLevel: 5,
     accentHex: "#f43f5e",
-    accentGradient: "from-rose-500/30 via-purple-600/20 to-slate-900/40",
-    badgeClass: "border-rose-400/40 bg-rose-500/10 text-rose-300",
+    accentRgb: "244, 63, 94",
+    accentGradient: "from-rose-500/35 via-red-600/20 to-slate-950/45",
+    badgeClass: "border-rose-400/50 bg-rose-500/15 text-rose-200",
     imagePath: null,
+    artworkPath: "/images/characters/baki-hanma.jpg",
     introduction:
       "For lifters drawn to explosive output, dense musculature, and combat-ready lungs. Heavy focus on power pairing and structured boxing-style round work.",
     physiqueInspiration:
@@ -133,6 +160,12 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     ],
     signatureFocus: ["Explosive strength", "Boxing rounds", "Dense hypertrophy"],
     emphasis: { strength: 90, endurance: 78, agility: 80, core: 86, mobility: 68 },
+    profileAttributes: [
+      { label: "Strength", value: 92 },
+      { label: "Explosive Power", value: 94 },
+      { label: "Combat Conditioning", value: 88 },
+      { label: "Endurance", value: 80 },
+    ],
     awakeningLines: [
       "COMBATANT PROFILE INITIALISED",
       "THE ARENA DOES NOT REWARD HESITATION.",
@@ -151,10 +184,14 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     emphasisSummary: "Power, agility, functional strength",
     programmeIdentity: "Heavy compounds, sprints, agility",
     difficulty: "Hard",
-    accentHex: "#a855f7",
-    accentGradient: "from-purple-500/30 via-violet-600/20 to-slate-900/40",
-    badgeClass: "border-purple-400/40 bg-purple-500/10 text-purple-300",
+    programmeDifficulty: "Advanced",
+    difficultyLevel: 4,
+    accentHex: "#6366f1",
+    accentRgb: "99, 102, 241",
+    accentGradient: "from-indigo-500/35 via-blue-600/20 to-slate-950/45",
+    badgeClass: "border-indigo-400/50 bg-indigo-500/15 text-indigo-200",
     imagePath: null,
+    artworkPath: "/images/characters/toji-fushiguro.jpg",
     introduction:
       "Pure physical craft with zero shortcuts. Built around crisp heavy compounds, acceleration mechanics, and rapid change-of-direction conditioning.",
     physiqueInspiration:
@@ -178,6 +215,12 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     ],
     signatureFocus: ["Heavy compounds", "Sprint mechanics", "Agility drills"],
     emphasis: { strength: 92, endurance: 72, agility: 92, core: 80, mobility: 70 },
+    profileAttributes: [
+      { label: "Functional Strength", value: 92 },
+      { label: "Agility", value: 90 },
+      { label: "Speed", value: 88 },
+      { label: "Athletic Conditioning", value: 84 },
+    ],
     awakeningLines: [
       "LIMITERS OFFLINE",
       "NO SHORTCUTS. NO EXCUSES.",
@@ -196,12 +239,16 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     emphasisSummary: "Foundation, cardio, consistency",
     programmeIdentity: "Simple bodyweight and running base",
     difficulty: "Beginner friendly",
+    programmeDifficulty: "Beginner",
+    difficultyLevel: 2,
     accentHex: "#facc15",
-    accentGradient: "from-amber-400/25 via-yellow-500/15 to-sky-600/20",
-    badgeClass: "border-amber-300/40 bg-amber-400/10 text-amber-200",
+    accentRgb: "250, 204, 21",
+    accentGradient: "from-amber-400/30 via-yellow-500/18 to-slate-950/45",
+    badgeClass: "border-amber-300/50 bg-amber-400/15 text-amber-200",
     imagePath: null,
+    artworkPath: "/images/characters/saitama.jpg",
     introduction:
-      "Inspired by the power of showing up every single week. Clean, approachable bodyweight fundamentals paired with progressive running/cardio — never extreme or reckless.",
+      "Inspired by the power of showing up every single week. Clean, approachable bodyweight fundamentals paired with progressive running and cardio — never extreme or reckless.",
     physiqueInspiration:
       "Lean, durable everyday athlete built for effortless stamina, clean posture, and bulletproof consistency.",
     athleticTraits: [
@@ -211,7 +258,7 @@ export const CHARACTERS: readonly CharacterProfile[] = [
       "Low-barrier equipment requirements",
     ],
     trainingPhilosophy:
-      "Complexity is optional; consistency is everything. Note: this programme never copies fictional daily punishment routines — volume scales safely to your actual level and recovery.",
+      "Complexity is optional; consistency is everything. This programme never copies fictional daily punishment routines — volume scales safely to your actual level and recovery.",
     weeklySplit: [
       { day: "Day 1", focus: "Bodyweight Foundations A", notes: "Push, squat, row substitute, trunk hold" },
       { day: "Day 2", focus: "Easy Run / Brisk Walk Base", notes: "Conversation-pace aerobic building" },
@@ -223,6 +270,12 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     ],
     signatureFocus: ["Beginner-friendly base", "Running endurance", "Zero-equipment ready"],
     emphasis: { strength: 62, endurance: 94, agility: 68, core: 78, mobility: 76 },
+    profileAttributes: [
+      { label: "Foundational Strength", value: 72 },
+      { label: "Stamina", value: 92 },
+      { label: "Endurance", value: 94 },
+      { label: "Consistency", value: 98 },
+    ],
     awakeningLines: [
       "ORDINARY BEGINNINGS. EXTRAORDINARY DISCIPLINE.",
       "THE SECRET IS NEVER COMPLICATED.",
@@ -241,10 +294,14 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     emphasisSummary: "Strength, grip, core",
     programmeIdentity: "Pulling, carries, rotation and core",
     difficulty: "Hard",
-    accentHex: "#34d399",
-    accentGradient: "from-emerald-500/25 via-teal-600/20 to-slate-900/40",
-    badgeClass: "border-emerald-400/40 bg-emerald-500/10 text-emerald-300",
+    programmeDifficulty: "Advanced",
+    difficultyLevel: 4,
+    accentHex: "#10b981",
+    accentRgb: "16, 185, 129",
+    accentGradient: "from-emerald-500/35 via-teal-600/20 to-slate-950/45",
+    badgeClass: "border-emerald-400/50 bg-emerald-500/15 text-emerald-200",
     imagePath: null,
+    artworkPath: "/images/characters/roronoa-zoro.jpg",
     introduction:
       "Resilience forged through heavy pulling, iron grip endurance, loaded carries, and unshakeable rotational core strength.",
     physiqueInspiration:
@@ -268,6 +325,12 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     ],
     signatureFocus: ["Grip & forearms", "Loaded carries", "Rotational core"],
     emphasis: { strength: 90, endurance: 76, agility: 64, core: 94, mobility: 66 },
+    profileAttributes: [
+      { label: "Strength", value: 90 },
+      { label: "Endurance", value: 80 },
+      { label: "Core Stability", value: 95 },
+      { label: "Resilience", value: 94 },
+    ],
     awakeningLines: [
       "STANCE VERIFIED",
       "ENDURE THE LOAD. CONTROL THE CORE.",
@@ -286,10 +349,14 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     emphasisSummary: "All-round athleticism, mobility",
     programmeIdentity: "Skill progressions and mobility",
     difficulty: "Intermediate",
-    accentHex: "#22d3ee",
-    accentGradient: "from-cyan-500/25 via-emerald-500/20 to-blue-700/25",
-    badgeClass: "border-cyan-400/40 bg-cyan-500/10 text-cyan-300",
+    programmeDifficulty: "Intermediate",
+    difficultyLevel: 3,
+    accentHex: "#06b6d4",
+    accentRgb: "6, 182, 212",
+    accentGradient: "from-cyan-500/35 via-sky-600/20 to-slate-950/45",
+    badgeClass: "border-cyan-400/50 bg-cyan-500/15 text-cyan-200",
     imagePath: null,
+    artworkPath: "/images/characters/izuku-midoriya.jpg",
     introduction:
       "Designed for learners who love measurable skill trees, joint mobility, and resilient all-round athleticism — advancing deliberately so your body stays ready for more.",
     physiqueInspiration:
@@ -313,6 +380,12 @@ export const CHARACTERS: readonly CharacterProfile[] = [
     ],
     signatureFocus: ["Skill progressions", "Mobility & joint health", "Balanced athleticism"],
     emphasis: { strength: 74, endurance: 80, agility: 84, core: 80, mobility: 95 },
+    profileAttributes: [
+      { label: "Strength", value: 76 },
+      { label: "Agility", value: 86 },
+      { label: "Endurance", value: 82 },
+      { label: "Athletic Performance", value: 92 },
+    ],
     awakeningLines: [
       "ANALYSIS COMPLETE",
       "EVERY MASTER STARTED AS A BEGINNER.",
