@@ -91,7 +91,7 @@ export function CharacterConfirmation({
               <Link
                 href={
                   savedRecord.persistenceMode === "supabase"
-                    ? "/dashboard"
+                    ? "/onboarding"
                     : "/register"
                 }
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 px-6 py-3 font-hud text-xs font-extrabold uppercase tracking-[0.2em] text-white transition hover:brightness-115"
@@ -101,7 +101,7 @@ export function CharacterConfirmation({
                 }}
               >
                 {savedRecord.persistenceMode === "supabase"
-                  ? "Go to Player Dashboard"
+                  ? "Continue to Fitness Onboarding"
                   : "Sign Up to Save Choice"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>

@@ -165,13 +165,19 @@ export function LandingContent() {
           className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-4 pb-8 pt-24 text-center sm:px-6 sm:pt-32 lg:pt-36"
         >
           <h1
-            className="select-none text-[clamp(2.6rem,7.8vw,6.2rem)] leading-[1.0] tracking-[0.04em]"
+            className="hero-glitch-wrapper select-none text-[clamp(2.6rem,7.8vw,6.2rem)] leading-[1.0] tracking-[0.04em]"
             style={{ fontFamily: "var(--font-brush)" }}
           >
-            <span className="hero-white-glow mr-4 inline-block -skew-x-6 text-[#f8fafc] sm:mr-8">
+            <span
+              className="hero-glitch-layer hero-white-glow mr-4 inline-block -skew-x-6 text-[#f8fafc] sm:mr-8"
+              data-text="ARE YOU"
+            >
               ARE YOU
             </span>
-            <span className="hero-purple-glow inline-block -skew-x-6 bg-gradient-to-b from-[#e9d5ff] via-[#c084fc] to-[#7c3aed] bg-clip-text text-transparent">
+            <span
+              className="hero-glitch-layer hero-purple-glow inline-block -skew-x-6 bg-gradient-to-b from-[#e9d5ff] via-[#c084fc] to-[#7c3aed] bg-clip-text text-transparent"
+              data-text="STRONG?"
+            >
               STRONG?
             </span>
           </h1>

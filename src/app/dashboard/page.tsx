@@ -3,8 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
+  CheckCircle2,
+  Circle,
   Flame,
   LogOut,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Swords,
@@ -32,7 +35,6 @@ export default async function DashboardPage() {
     redirect("/login?next=/dashboard");
   }
 
-  // Ensure default rows exist idempotently (safe even if auth.users trigger isn't attached).
   await supabase.rpc("ensure_user_profile", {
     p_username:
       typeof user.user_metadata?.username === "string"
@@ -45,6 +47,7 @@ export default async function DashboardPage() {
     { data: streakRow },
     { data: xpRows },
     { data: activeCharRow },
+    { data: assessment },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -62,6 +65,12 @@ export default async function DashboardPage() {
       .select("selected_at, characters(slug, name, franchise, accent_hex)")
       .eq("user_id", user.id)
       .eq("is_active", true)
+      .maybeSingle(),
+    supabase
+      .from("fitness_assessments")
+      .select("medical_clearance_required, medical_clearance_confirmed, primary_goal, experience_level")
+      .eq("user_id", user.id)
+      .eq("is_current", true)
       .maybeSingle(),
   ]);
 
@@ -83,6 +92,13 @@ export default async function DashboardPage() {
     profile?.username ??
     user.email?.split("@")[0] ??
     "Player";
+
+  const hasCharacter = Boolean(activeCharacter);
+  const onboardingDone = Boolean(profile?.onboarding_completed);
+  const awakeningDone = Boolean(profile?.awakening_completed);
+  const needsMedicalClearance =
+    Boolean(assessment?.medical_clearance_required) &&
+    !Boolean(assessment?.medical_clearance_confirmed);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -113,7 +129,102 @@ export default async function DashboardPage() {
         </form>
       </div>
 
-      {/* Real XP / Rank / Streak Row (ZERO fake demo data) */}
+      {/* Medical clearance notice if triggered during safety screening */}
+      {needsMedicalClearance && (
+        <div className="flex flex-wrap items-center justify-between gap-4 border border-amber-400/45 bg-amber-500/10 px-5 py-4 text-xs text-amber-100">
+          <div className="flex items-start gap-3">
+            <ShieldAlert
+              className="mt-0.5 h-5 w-5 shrink-0 text-amber-300"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-hud font-bold uppercase tracking-[0.18em] text-amber-200">
+                Gentle Activity Mode Active
+              </p>
+              <p className="mt-1 leading-relaxed">
+                Your health screening flagged an item requiring medical clearance
+                advice. Plans stay restricted to gentle activity until you
+                confirm clearance with a doctor.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/onboarding?edit=1"
+            className="rounded-full border border-amber-300/60 px-4 py-2 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-amber-100 hover:bg-amber-400/15"
+          >
+            Update Screening
+          </Link>
+        </div>
+      )}
+
+      {/* Phase 3 Journey Checklist */}
+      {(!hasCharacter || !onboardingDone || !awakeningDone) && (
+        <HoloPanel className="p-6">
+          <p className="font-hud text-xs font-bold uppercase tracking-[0.24em] text-purple-300">
+            Complete Your Awakening Path
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <Link
+              href="/characters"
+              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-purple-400/55"
+            >
+              {hasCharacter ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+              ) : (
+                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
+              )}
+              <div>
+                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
+                  1. Character Path
+                </p>
+                <p className="text-xs text-slate-400">
+                  {hasCharacter ? activeCharacter?.name : "Choose now"}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/onboarding"
+              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-sky-400/55"
+            >
+              {onboardingDone ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+              ) : (
+                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
+              )}
+              <div>
+                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
+                  2. Onboarding
+                </p>
+                <p className="text-xs text-slate-400">
+                  {onboardingDone ? "Completed" : "Resume wizard"}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/awakening"
+              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-purple-400/55"
+            >
+              {awakeningDone ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+              ) : (
+                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
+              )}
+              <div>
+                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
+                  3. Awakening Quest
+                </p>
+                <p className="text-xs text-slate-400">
+                  {awakeningDone ? "Accepted" : "Enter sequence"}
+                </p>
+              </div>
+            </Link>
+          </div>
+        </HoloPanel>
+      )}
+
+      {/* Real XP / Rank / Streak Row */}
       <div className="grid gap-5 md:grid-cols-3">
         <HoloPanel className="p-6 md:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -147,8 +258,7 @@ export default async function DashboardPage() {
               />
             </div>
             <p className="mt-2 font-mono text-[11px] text-slate-400">
-              Total XP ledger sum: {totalXp} XP (server-written only; clients
-              cannot modify XP or rank).
+              Total XP ledger sum: {totalXp} XP (server-written only).
             </p>
           </div>
         </HoloPanel>
@@ -196,7 +306,10 @@ export default async function DashboardPage() {
                     {activeCharacter.programmeIdentity}
                   </p>
                   <p className="mt-1 font-mono text-[11px] text-emerald-300">
-                    Persisted in Supabase (`user_characters`)
+                    Persisted in Supabase
+                    {assessment?.experience_level
+                      ? ` · ${assessment.experience_level} · ${String(assessment.primary_goal ?? "").replace("_", " ")}`
+                      : ""}
                   </p>
                 </div>
               </>
@@ -216,25 +329,31 @@ export default async function DashboardPage() {
             )}
           </div>
 
-          <Link
-            href="/characters"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-purple-400/70 bg-gradient-to-r from-violet-600/45 to-purple-600/45 px-6 py-3 font-hud text-xs font-bold uppercase tracking-[0.2em] text-white transition hover:brightness-115"
-          >
-            {activeCharacter ? "Change Character" : "Select Character"}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              href="/onboarding?edit=1"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-400/50 bg-sky-500/10 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-200 transition hover:border-sky-300"
+            >
+              Edit Profile
+            </Link>
+            <Link
+              href="/characters"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-purple-400/70 bg-gradient-to-r from-violet-600/45 to-purple-600/45 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-white transition hover:brightness-115"
+            >
+              {activeCharacter ? "Change Character" : "Select Character"}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </HoloPanel>
 
-      {/* Honest next phase note */}
       <div className="flex items-start gap-3 border border-sky-400/20 bg-sky-500/5 px-5 py-4 text-xs leading-relaxed text-slate-300">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
         <p>
-          <strong className="text-sky-200">Phase 2 Complete:</strong> Real
-          Supabase authentication, database schema (26 tables), Row Level
-          Security isolation, and persistent character selection are live.{" "}
-          <strong>Phase 3</strong> will add the saved multi-step fitness
-          onboarding wizard and character-specific Awakening Sequence.
+          <strong className="text-sky-200">Phase 3 Active:</strong> Saved
+          8-step onboarding wizard, health screening &amp; consent, and
+          character-specific Awakening Quest are live. Next up:{" "}
+          <strong>Phase 4 (Deterministic Workout Engine &amp; Exercise Library)</strong>.
         </p>
       </div>
     </div>
