@@ -51,6 +51,7 @@ function getServerSelectionSnapshot(): SavedCharacterSelection | null {
  */
 export function CharacterSelectionPage() {
   const [selected, setSelected] = useState<CharacterProfile | null>(null);
+  const [hoveredSlug, setHoveredSlug] = useState<CharacterSlug | null>(null);
   const savedRecord = useSyncExternalStore(
     subscribeSelection,
     getSelectionSnapshot,
@@ -64,6 +65,7 @@ export function CharacterSelectionPage() {
   const confirmedSlug: CharacterSlug | null = savedRecord?.slug ?? null;
 
   function handleSelectCharacter(character: CharacterProfile) {
+    setHoveredSlug(null);
     setSelected(character);
     playSystemSound("click");
   }
@@ -135,8 +137,16 @@ export function CharacterSelectionPage() {
               key={character.slug}
               character={character}
               isSelected={selected?.slug === character.slug}
-              isDimmed={selected !== null && selected.slug !== character.slug}
+              isHovered={hoveredSlug === character.slug}
+              isDimmed={
+                (selected !== null && selected.slug !== character.slug) ||
+                (selected === null &&
+                  hoveredSlug !== null &&
+                  hoveredSlug !== character.slug)
+              }
               isConfirmed={confirmedSlug === character.slug}
+              onHoverStart={(char) => setHoveredSlug(char.slug)}
+              onHoverEnd={() => setHoveredSlug(null)}
               onSelect={handleSelectCharacter}
             />
           ))}
@@ -152,8 +162,16 @@ export function CharacterSelectionPage() {
               <CharacterDisplayCard
                 character={character}
                 isSelected={selected?.slug === character.slug}
-                isDimmed={selected !== null && selected.slug !== character.slug}
+                isHovered={hoveredSlug === character.slug}
+                isDimmed={
+                  (selected !== null && selected.slug !== character.slug) ||
+                  (selected === null &&
+                    hoveredSlug !== null &&
+                    hoveredSlug !== character.slug)
+                }
                 isConfirmed={confirmedSlug === character.slug}
+                onHoverStart={(char) => setHoveredSlug(char.slug)}
+                onHoverEnd={() => setHoveredSlug(null)}
                 onSelect={handleSelectCharacter}
               />
             </div>

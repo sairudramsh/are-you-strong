@@ -49,12 +49,12 @@ export function CharacterArtwork({
       {/* Subtle zoomed upper portrait echo matching the reference display bays */}
       {showBackdropPortrait && (
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[58%] overflow-hidden opacity-[0.22]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[56%] overflow-hidden opacity-[0.18]"
           style={{
             maskImage:
-              "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 60%, transparent 100%)",
+              "radial-gradient(ellipse 75% 80% at 50% 42%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 60%, transparent 100%)",
             WebkitMaskImage:
-              "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 60%, transparent 100%)",
+              "radial-gradient(ellipse 75% 80% at 50% 42%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 60%, transparent 100%)",
           }}
           aria-hidden="true"
         >
@@ -62,7 +62,7 @@ export function CharacterArtwork({
           <img
             src={src}
             alt=""
-            className="h-full w-full scale-[2.2] object-cover object-top saturate-125"
+            className="h-full w-full scale-[2.3] object-cover object-top blur-[2px] saturate-125"
           />
         </div>
       )}

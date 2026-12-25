@@ -65,8 +65,11 @@ export function CharacterCarousel({
               <CharacterDisplayCard
                 character={current}
                 isSelected={selectedSlug === current.slug}
+                isHovered={false}
                 isDimmed={selectedSlug !== null && selectedSlug !== current.slug}
                 isConfirmed={confirmedSlug === current.slug}
+                onHoverStart={() => {}}
+                onHoverEnd={() => {}}
                 onSelect={onSelect}
               />
             </motion.div>
