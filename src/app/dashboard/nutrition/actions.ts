@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { DietType, MealSlotKey } from "@/lib/nutrition/foods";
+import { CUISINE_STYLES, type CuisineStyle } from "@/lib/nutrition/regional";
 
 const mealLogSchema = z.object({
   logDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -54,6 +55,9 @@ const affordSchema = z.object({
   affordabilityStatus: z.enum(["yes", "partially", "no"]),
   dailyBudgetInr: z.coerce.number().min(0).max(50000),
   dietType: z.enum(["vegan", "vegetarian", "eggetarian", "non_vegetarian"]),
+  cuisineStyle: z.enum(CUISINE_STYLES).optional().default("indian"),
+  country: z.string().trim().max(64).optional().default(""),
+  stateRegion: z.string().trim().max(64).optional().default(""),
   livingSituation: z.enum(["hostel", "mess", "home", "other"]),
   cookingFacilities: z.string().trim().max(120).optional().default(""),
   allergies: z.string().trim().max(300).optional().default(""),
@@ -63,6 +67,9 @@ export async function saveAffordabilityPreferencesAction(raw: {
   affordabilityStatus: "yes" | "partially" | "no";
   dailyBudgetInr: number;
   dietType: DietType;
+  cuisineStyle?: CuisineStyle;
+  country?: string;
+  stateRegion?: string;
   livingSituation: "hostel" | "mess" | "home" | "other";
   cookingFacilities?: string;
   allergies?: string;
@@ -89,6 +96,9 @@ export async function saveAffordabilityPreferencesAction(raw: {
     .update({
       daily_budget_inr: parsed.data.dailyBudgetInr,
       diet_type: parsed.data.dietType,
+      cuisine_style: parsed.data.cuisineStyle,
+      country: parsed.data.country || null,
+      state_region: parsed.data.stateRegion || null,
       living_situation: parsed.data.livingSituation,
       cooking_facilities: parsed.data.cookingFacilities || "basic stove",
       allergies: allergyList,

@@ -9,6 +9,7 @@ import {
   type HealthScreeningAnswers,
   type OnboardingRecord,
 } from "@/lib/validation/onboarding";
+import { CUISINE_STYLES, type CuisineStyle } from "@/lib/nutrition/regional";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 
 export const metadata: Metadata = {
@@ -155,6 +156,13 @@ export default async function OnboardingPage({
     goals: mappedGoals,
     body_tendency:
       (assessment?.body_tendency as OnboardingRecord["body_tendency"]) ?? null,
+    cuisine_style:
+      assessment?.cuisine_style &&
+      (CUISINE_STYLES as readonly string[]).includes(assessment.cuisine_style)
+        ? (assessment.cuisine_style as CuisineStyle)
+        : "indian",
+    country: assessment?.country ?? "",
+    state_region: assessment?.state_region ?? "",
     diet_type: (assessment?.diet_type as OnboardingRecord["diet_type"]) ?? null,
     allergies: Array.isArray(assessment?.allergies) ? assessment.allergies : [],
     diet_restrictions: Array.isArray(assessment?.diet_restrictions)

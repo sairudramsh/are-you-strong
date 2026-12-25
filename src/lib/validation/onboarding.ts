@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CUISINE_STYLES, type CuisineStyle } from "@/lib/nutrition/regional";
 
 export const EXPERIENCE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export const OCCUPATIONS = [
@@ -215,6 +216,9 @@ export const step8BodyTendencySchema = z.object({
 });
 
 export const step9NutritionSchema = z.object({
+  cuisine_style: z.enum(CUISINE_STYLES).default("indian"),
+  country: z.string().trim().max(64).optional().default(""),
+  state_region: z.string().trim().max(64).optional().default(""),
   diet_type: z.enum(DIET_TYPES),
   allergies: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
   diet_restrictions: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
@@ -254,6 +258,9 @@ export interface OnboardingRecord {
   training_location: string;
   goals: (typeof GOAL_OPTIONS)[number][];
   body_tendency: (typeof BODY_TENDENCY_OPTIONS)[number] | null;
+  cuisine_style: CuisineStyle;
+  country: string;
+  state_region: string;
   diet_type: (typeof DIET_TYPES)[number] | null;
   allergies: string[];
   diet_restrictions: string[];
@@ -292,6 +299,9 @@ export const EMPTY_ONBOARDING_RECORD: OnboardingRecord = {
   training_location: "home",
   goals: [],
   body_tendency: null,
+  cuisine_style: "indian",
+  country: "",
+  state_region: "",
   diet_type: null,
   allergies: [],
   diet_restrictions: [],

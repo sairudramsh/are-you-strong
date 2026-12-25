@@ -129,4 +129,39 @@ describe("nutrition engine & safety guardrails", () => {
     expect(plan.budgetWarning).toContain("Honest estimate");
     expect(plan.substitutionsApplied.length).toBeGreaterThan(0);
   });
+
+  it("adapts meal plans and local swap guidance to cuisine style, country, and state", () => {
+    const american = generateNutritionPlan({
+      weightKg: 78,
+      heightCm: 180,
+      age: 26,
+      gender: "male",
+      trainingDaysPerWeek: 4,
+      goals: ["lean_muscle"],
+      dietType: "non_vegetarian",
+      cuisineStyle: "american",
+      country: "United States",
+      stateRegion: "Texas",
+    });
+
+    const southIndian = generateNutritionPlan({
+      weightKg: 70,
+      heightCm: 174,
+      age: 24,
+      gender: "male",
+      trainingDaysPerWeek: 4,
+      goals: ["lean_muscle"],
+      dietType: "vegetarian",
+      cuisineStyle: "indian",
+      country: "India",
+      stateRegion: "Telangana",
+    });
+
+    const americanFoods = american.meals.flatMap((m) => m.items.map((i) => i.food.slug));
+    expect(americanFoods).toContain("turkey-breast");
+    expect(americanFoods).toContain("sweet-potato");
+    expect(american.regionalGuidance.title).toContain("American");
+    expect(southIndian.regionalGuidance.title).toContain("South Indian");
+    expect(southIndian.regionalGuidance.localSwaps.toLowerCase()).toContain("idli");
+  });
 });

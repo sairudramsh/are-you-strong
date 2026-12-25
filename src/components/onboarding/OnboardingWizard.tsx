@@ -32,6 +32,11 @@ import {
   type HealthScreeningAnswers,
   type OnboardingRecord,
 } from "@/lib/validation/onboarding";
+import {
+  CUISINE_LABELS,
+  CUISINE_STYLES,
+  type CuisineStyle,
+} from "@/lib/nutrition/regional";
 import { HoloPanel } from "../HoloPanel";
 import { cn } from "@/lib/utils";
 
@@ -291,6 +296,9 @@ export function OnboardingWizard({
         break;
       case 9:
         payload = {
+          cuisine_style: form.cuisine_style,
+          country: form.country,
+          state_region: form.state_region,
           diet_type: form.diet_type,
           allergies: normalizeCommaList(allergiesText),
           diet_restrictions: normalizeCommaList(restrictionsText),
@@ -954,9 +962,93 @@ export function OnboardingWizard({
               </div>
             )}
 
-            {/* STEP 9: Nutrition Preferences */}
+            {/* STEP 9: Nutrition & Regional Food Preferences */}
             {step === 9 && (
               <div className="space-y-4">
+                <div className="border border-sky-400/25 bg-sky-500/5 p-4">
+                  <p className="font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">
+                    Food Culture &amp; Location (Shapes Your Daily Meals)
+                  </p>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Your meal plan adapts to the foods commonly eaten in your
+                    cuisine style, country, and state/region.
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label htmlFor="ob-cuisine" className="block font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                        Food Style / Cuisine
+                      </label>
+                      <select
+                        id="ob-cuisine"
+                        value={form.cuisine_style}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            cuisine_style: e.target.value as CuisineStyle,
+                          }))
+                        }
+                        className={INPUT_CLASS}
+                      >
+                        {CUISINE_STYLES.map((c) => (
+                          <option key={c} value={c}>
+                            {CUISINE_LABELS[c]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="ob-country" className="block font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                        Country
+                      </label>
+                      <input
+                        id="ob-country"
+                        list="ays-country-list"
+                        type="text"
+                        value={form.country}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, country: e.target.value }))
+                        }
+                        placeholder="e.g., India, United States"
+                        className={INPUT_CLASS}
+                      />
+                      <datalist id="ays-country-list">
+                        <option value="India" />
+                        <option value="United States" />
+                        <option value="United Kingdom" />
+                        <option value="Canada" />
+                        <option value="Australia" />
+                        <option value="Japan" />
+                        <option value="South Korea" />
+                        <option value="United Arab Emirates" />
+                        <option value="Germany" />
+                        <option value="Singapore" />
+                      </datalist>
+                    </div>
+                    <div>
+                      <label htmlFor="ob-state" className="block font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                        State / Region
+                      </label>
+                      <input
+                        id="ob-state"
+                        type="text"
+                        value={form.state_region}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            state_region: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          form.cuisine_style === "indian"
+                            ? "e.g., Telangana, Punjab, Kerala"
+                            : "e.g., California, Texas, London"
+                        }
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="ob-diet" className="block font-hud text-xs font-bold uppercase tracking-[0.16em] text-slate-300">

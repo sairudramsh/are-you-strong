@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Globe,
   IndianRupee,
   RefreshCw,
   Salad,
@@ -17,6 +18,11 @@ import {
   toggleMealLogAction,
 } from "@/app/dashboard/nutrition/actions";
 import type { DietType, MealSlotKey } from "@/lib/nutrition/foods";
+import {
+  CUISINE_LABELS,
+  CUISINE_STYLES,
+  type CuisineStyle,
+} from "@/lib/nutrition/regional";
 import type { GeneratedNutritionPlan } from "@/lib/nutrition/engine";
 import { HoloPanel } from "../HoloPanel";
 import { cn } from "@/lib/utils";
@@ -27,6 +33,9 @@ interface NutritionViewProps {
   todayDateStr: string;
   initialCompletedSlots: MealSlotKey[];
   initialDietType: DietType;
+  initialCuisineStyle: CuisineStyle;
+  initialCountry: string;
+  initialStateRegion: string;
   initialBudgetInr: number;
   initialLivingSituation: "hostel" | "mess" | "home" | "other";
   initialCookingFacilities: string;
@@ -39,6 +48,9 @@ export function NutritionView({
   todayDateStr,
   initialCompletedSlots,
   initialDietType,
+  initialCuisineStyle,
+  initialCountry,
+  initialStateRegion,
   initialBudgetInr,
   initialLivingSituation,
   initialCookingFacilities,
@@ -56,6 +68,10 @@ export function NutritionView({
   );
   const [budgetInr, setBudgetInr] = useState(initialBudgetInr);
   const [dietType, setDietType] = useState<DietType>(initialDietType);
+  const [cuisineStyle, setCuisineStyle] =
+    useState<CuisineStyle>(initialCuisineStyle);
+  const [country, setCountry] = useState(initialCountry);
+  const [stateRegion, setStateRegion] = useState(initialStateRegion);
   const [living, setLiving] = useState<"hostel" | "mess" | "home" | "other">(
     initialLivingSituation,
   );
@@ -74,6 +90,32 @@ export function NutritionView({
     await toggleMealLogAction(todayDateStr, slot, nextCompleted);
   }
 
+  async function handleUpdateRegion() {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const res = await saveAffordabilityPreferencesAction({
+        affordabilityStatus: affordAnswer ?? "yes",
+        dailyBudgetInr: budgetInr,
+        dietType,
+        cuisineStyle,
+        country,
+        stateRegion,
+        livingSituation: living,
+        cookingFacilities: cooking,
+        allergies,
+      });
+      if (!res.ok) {
+        setMessage(res.error ?? "Could not update region preferences.");
+        return;
+      }
+      setMessage("Cuisine & regional location saved — meal plan updated.");
+      router.refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleRegenerateBudget() {
     setSaving(true);
     setMessage(null);
@@ -82,6 +124,9 @@ export function NutritionView({
         affordabilityStatus: affordAnswer ?? "partially",
         dailyBudgetInr: budgetInr,
         dietType,
+        cuisineStyle,
+        country,
+        stateRegion,
         livingSituation: living,
         cookingFacilities: cooking,
         allergies,
@@ -111,9 +156,12 @@ export function NutritionView({
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Dashboard
           </Link>
-          <p className="mt-3 flex items-center gap-1.5 font-hud text-xs font-bold uppercase tracking-[0.26em] text-emerald-300">
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 font-hud text-xs font-bold uppercase tracking-[0.26em] text-emerald-300">
             <Salad className="h-3.5 w-3.5" aria-hidden="true" />
-            IFCT 2017 Estimates · {dietType.replace("_", "-")}
+            {CUISINE_LABELS[cuisineStyle]} · {dietType.replace("_", "-")}
+            {stateRegion || country
+              ? ` · ${[stateRegion, country].filter(Boolean).join(", ")}`
+              : ""}
           </p>
           <h1 className="holo-glow-text mt-1 font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-white sm:text-3xl">
             Daily Nutrition Plan
@@ -204,6 +252,83 @@ export function NutritionView({
               </p>
             </HoloPanel>
           </div>
+
+          {/* Regional Cuisine & State Swaps Banner */}
+          <HoloPanel className="border-sky-400/35 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Globe className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" />
+                <div>
+                  <p className="font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-300">
+                    {activePlan.regionalGuidance.title}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                    {activePlan.regionalGuidance.localSwaps}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/onboarding?edit=1"
+                className="rounded-full border border-white/20 px-3.5 py-1 font-hud text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300 hover:border-white/45 hover:text-white"
+              >
+                Change Region
+              </Link>
+            </div>
+            <div className="mt-4 grid gap-3 border-t border-white/10 pt-3 sm:grid-cols-4">
+              <label className="text-xs">
+                <span className="font-hud text-[10px] uppercase text-slate-400">
+                  Cuisine Style
+                </span>
+                <select
+                  value={cuisineStyle}
+                  onChange={(e) =>
+                    setCuisineStyle(e.target.value as CuisineStyle)
+                  }
+                  className="mt-1 w-full rounded-sm border border-sky-400/25 bg-[#040814] px-2.5 py-1.5 text-white"
+                >
+                  {CUISINE_STYLES.map((c) => (
+                    <option key={c} value={c}>
+                      {CUISINE_LABELS[c]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs">
+                <span className="font-hud text-[10px] uppercase text-slate-400">
+                  Country
+                </span>
+                <input
+                  type="text"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="India, USA..."
+                  className="mt-1 w-full rounded-sm border border-sky-400/25 bg-[#040814] px-2.5 py-1.5 text-white"
+                />
+              </label>
+              <label className="text-xs">
+                <span className="font-hud text-[10px] uppercase text-slate-400">
+                  State / Region
+                </span>
+                <input
+                  type="text"
+                  value={stateRegion}
+                  onChange={(e) => setStateRegion(e.target.value)}
+                  placeholder="Telangana, Texas..."
+                  className="mt-1 w-full rounded-sm border border-sky-400/25 bg-[#040814] px-2.5 py-1.5 text-white"
+                />
+              </label>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleUpdateRegion()}
+                  className="w-full rounded-full border border-sky-400/60 bg-sky-500/20 px-4 py-1.5 font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
+                >
+                  {saving ? "Updating..." : "Update Region"}
+                </button>
+              </div>
+            </div>
+          </HoloPanel>
 
           {/* Honest Budget Warning */}
           {activePlan.budgetWarning && (

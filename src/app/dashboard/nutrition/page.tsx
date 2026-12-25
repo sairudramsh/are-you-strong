@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentQuestClock } from "@/lib/quests/rules";
 import { generateNutritionPlan } from "@/lib/nutrition/engine";
 import type { DietType, MealSlotKey } from "@/lib/nutrition/foods";
+import { CUISINE_STYLES, type CuisineStyle } from "@/lib/nutrition/regional";
 import { NutritionView } from "@/components/nutrition/NutritionView";
 
 export const metadata: Metadata = {
@@ -63,6 +64,14 @@ export default async function NutritionPage() {
         ? [assessment.primary_goal]
         : ["lean_muscle"];
 
+  const cuisineStyle: CuisineStyle =
+    assessment?.cuisine_style &&
+    (CUISINE_STYLES as readonly string[]).includes(assessment.cuisine_style)
+      ? (assessment.cuisine_style as CuisineStyle)
+      : "indian";
+  const country = assessment?.country ?? "";
+  const stateRegion = assessment?.state_region ?? "";
+
   const baseInput = {
     weightKg: assessment?.weight_kg ? Number(assessment.weight_kg) : 70,
     heightCm: assessment?.height_cm ? Number(assessment.height_cm) : 175,
@@ -79,6 +88,9 @@ export default async function NutritionPage() {
         | "fluctuating"
         | null) ?? null,
     dietType,
+    cuisineStyle,
+    country,
+    stateRegion,
     allergies: Array.isArray(assessment?.allergies) ? assessment.allergies : [],
     restrictions: Array.isArray(assessment?.diet_restrictions)
       ? assessment.diet_restrictions
@@ -112,6 +124,9 @@ export default async function NutritionPage() {
       todayDateStr={todayDateStr}
       initialCompletedSlots={initialCompletedSlots}
       initialDietType={dietType}
+      initialCuisineStyle={cuisineStyle}
+      initialCountry={country}
+      initialStateRegion={stateRegion}
       initialBudgetInr={baseInput.dailyBudgetInr}
       initialLivingSituation={
         (assessment?.living_situation as "hostel" | "mess" | "home" | "other") ??

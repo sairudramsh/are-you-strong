@@ -4,6 +4,14 @@ import {
   type FoodItem,
   type MealSlotKey,
 } from "./foods";
+import {
+  getRegionalMealBlueprints,
+  getRegionalMealGuidance,
+  INTERNATIONAL_FOODS,
+  type CuisineStyle,
+} from "./regional";
+
+const ALL_FOODS: readonly FoodItem[] = [...INDIAN_FOODS, ...INTERNATIONAL_FOODS];
 
 export interface NutritionEngineInput {
   weightKg: number;
@@ -19,6 +27,9 @@ export interface NutritionEngineInput {
   dailyBudgetInr?: number | null;
   livingSituation?: string | null;
   preferBudget?: boolean;
+  cuisineStyle?: CuisineStyle | null;
+  country?: string | null;
+  stateRegion?: string | null;
   /** Safety triggers that halt automated calorie plans */
   isPregnant?: boolean;
   hasEatingDisorderOrMedicalStop?: boolean;
@@ -73,6 +84,7 @@ export interface GeneratedNutritionPlan {
   estimatedDailyCostInr: number;
   budgetWarning: string | null;
   sourceNotice: string;
+  regionalGuidance: { title: string; localSwaps: string };
   substitutionsApplied: { from: string; to: string; reason: string }[];
 }
 
@@ -277,8 +289,16 @@ export function generateNutritionPlan(
   input: NutritionEngineInput,
 ): GeneratedNutritionPlan {
   const energy = calculateEnergyTargets(input);
+  const cuisineStyle: CuisineStyle = input.cuisineStyle ?? "indian";
+  const regionalGuidance = getRegionalMealGuidance(
+    cuisineStyle,
+    input.country,
+    input.stateRegion,
+  );
   const sourceNotice =
-    "Estimates based on Indian Food Composition Tables (IFCT 2017) & indicative INR retail prices. Actual values vary by brand, portion, and preparation.";
+    cuisineStyle === "indian"
+      ? "Estimates based on Indian Food Composition Tables (IFCT 2017) & indicative INR retail prices. Actual values vary by brand, portion, and preparation."
+      : "Estimates based on USDA FoodData Central & IFCT 2017 typical values (indicative equivalents for budgeting). Actual values vary by brand and preparation.";
 
   if (energy.blockedForSafety) {
     return {
@@ -291,11 +311,12 @@ export function generateNutritionPlan(
       estimatedDailyCostInr: 0,
       budgetWarning: null,
       sourceNotice,
+      regionalGuidance,
       substitutionsApplied: [],
     };
   }
 
-  const allowedFoods = INDIAN_FOODS.filter((f) =>
+  const allowedFoods = ALL_FOODS.filter((f) =>
     isFoodAllowed(f, input.dietType, input.allergies, input.restrictions),
   );
 
@@ -352,49 +373,7 @@ export function generateNutritionPlan(
 
   const budgetMode = Boolean(input.preferBudget);
 
-  // Pick core 5-meal structure; let pickFood() transparently swap premium items
-  // to affordable Indian substitutes whenever budgetMode is enabled.
-  const slotBlueprints: {
-    slot: MealSlotKey;
-    picks: string[];
-  }[] = [
-    {
-      slot: "breakfast",
-      picks: ["rolled-oats", "whole-eggs", "banana"],
-    },
-    {
-      slot: "morning_snack",
-      picks: ["almonds", "imported-berries"],
-    },
-    {
-      slot: "lunch",
-      picks: [
-        "quinoa",
-        input.dietType === "non_vegetarian"
-          ? "chicken-breast"
-          : input.dietType === "vegan"
-            ? "soya-chunks"
-            : "moong-dal",
-        "mixed-sabzi",
-      ],
-    },
-    {
-      slot: "evening_snack",
-      picks: ["whey-protein", "sprouted-green-moong"],
-    },
-    {
-      slot: "dinner",
-      picks: [
-        "whole-wheat-roti",
-        input.dietType === "non_vegetarian"
-          ? "chicken-breast"
-          : input.dietType === "vegetarian"
-            ? "paneer-low-fat"
-            : "soya-chunks",
-        "mixed-sabzi",
-      ],
-    },
-  ];
+  const slotBlueprints = getRegionalMealBlueprints(cuisineStyle, input.dietType);
 
   // Raw base estimate before scaling
   const rawSlots = slotBlueprints.map((bp) => {
@@ -454,6 +433,7 @@ export function generateNutritionPlan(
     estimatedDailyCostInr,
     budgetWarning,
     sourceNotice,
+    regionalGuidance,
     substitutionsApplied,
   };
 }

@@ -197,6 +197,9 @@ export async function saveOnboardingStepAction(
         return { ok: false, error: parsed.error.issues[0]?.message };
       }
       updateFields = {
+        cuisine_style: parsed.data.cuisine_style,
+        country: parsed.data.country || null,
+        state_region: parsed.data.state_region || null,
         diet_type: parsed.data.diet_type,
         allergies: parsed.data.allergies,
         diet_restrictions: parsed.data.diet_restrictions,
