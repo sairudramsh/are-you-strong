@@ -5,20 +5,26 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
+  Dumbbell,
+  Home,
   ShieldAlert,
+  UserRound,
 } from "lucide-react";
 import { saveOnboardingStepAction } from "@/app/onboarding/actions";
 import type { CharacterProfile } from "@/lib/characters";
 import {
+  BODY_TENDENCY_GUIDES,
   DIET_TYPES,
-  EQUIPMENT_OPTIONS,
+  EQUIPMENT_PRIMARY_OPTIONS,
   EXPERIENCE_LEVELS,
   GOAL_OPTIONS,
+  HOME_EQUIPMENT_CHOICES,
   LIVING_SITUATIONS,
   normalizeCommaList,
   OCCUPATIONS,
@@ -29,7 +35,7 @@ import {
 import { HoloPanel } from "../HoloPanel";
 import { cn } from "@/lib/utils";
 
-const TOTAL_STEPS = 8;
+const TOTAL_STEPS = 9;
 
 const STEP_TITLES = [
   "Body Baseline",
@@ -38,7 +44,8 @@ const STEP_TITLES = [
   "Occupation",
   "Available Equipment",
   "Schedule & Location",
-  "Primary Goal",
+  "Training Goals (Multi-Select)",
+  "Body Tendency & Plan Style",
   "Nutrition Preferences",
 ] as const;
 
@@ -69,12 +76,36 @@ const SCREENING_QUESTIONS: {
   },
 ];
 
-const EQUIPMENT_LABELS: Record<(typeof EQUIPMENT_OPTIONS)[number], string> = {
-  none: "No equipment (Bodyweight)",
+const EQUIPMENT_PRIMARY_META: Record<
+  (typeof EQUIPMENT_PRIMARY_OPTIONS)[number],
+  { label: string; desc: string; icon: typeof Dumbbell }
+> = {
+  gym: {
+    label: "GYM",
+    desc: "Access to machines, barbells, cables, and racks",
+    icon: Dumbbell,
+  },
+  home_equipment: {
+    label: "Home Equipment",
+    desc: "You have gear at home — we'll ask which items next",
+    icon: Home,
+  },
+  none: {
+    label: "No Equipment",
+    desc: "Pure bodyweight training anywhere",
+    icon: UserRound,
+  },
+};
+
+const HOME_EQUIP_LABELS: Record<(typeof HOME_EQUIPMENT_CHOICES)[number], string> = {
   dumbbells: "Dumbbells",
-  bands: "Resistance bands",
-  home_gym: "Home gym setup",
-  full_gym: "Full commercial gym",
+  resistance_bands: "Resistance bands",
+  pull_up_bar: "Pull-up bar",
+  bench: "Workout bench",
+  kettlebell: "Kettlebell",
+  barbell_plates: "Barbell & plates",
+  jump_rope: "Jump rope",
+  yoga_mat: "Yoga / exercise mat",
 };
 
 const GOAL_LABELS: Record<(typeof GOAL_OPTIONS)[number], string> = {
@@ -94,16 +125,26 @@ interface OnboardingWizardProps {
   initialRecord: OnboardingRecord;
   character: CharacterProfile | null;
   isEditing: boolean;
+  awakeningCompleted: boolean;
 }
 
 export function OnboardingWizard({
   initialRecord,
   character,
   isEditing,
+  awakeningCompleted,
 }: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<OnboardingRecord>(initialRecord);
+  const [customHomeEquipText, setCustomHomeEquipText] = useState(
+    initialRecord.home_equipment_details
+      .filter(
+        (item) =>
+          !(HOME_EQUIPMENT_CHOICES as readonly string[]).includes(item),
+      )
+      .join(", "),
+  );
   const [excludedText, setExcludedText] = useState(
     initialRecord.excluded_exercises.join(", "),
   );
@@ -123,14 +164,56 @@ export function OnboardingWizard({
   const clearanceFlagged = requiresMedicalClearance(form.health_screening);
   const progressPercent = Math.round((step / TOTAL_STEPS) * 100);
   const accent = character?.accentHex ?? "#a855f7";
+  const selectedHomeEquipment = form.equipment.includes("home_equipment");
+  const selectedTendencyGuide = BODY_TENDENCY_GUIDES.find(
+    (g) => g.id === form.body_tendency,
+  );
 
-  function toggleEquipment(item: (typeof EQUIPMENT_OPTIONS)[number]) {
+  function togglePrimaryEquipment(item: (typeof EQUIPMENT_PRIMARY_OPTIONS)[number]) {
     setForm((prev) => {
-      const exists = prev.equipment.includes(item);
-      if (exists) {
-        return { ...prev, equipment: prev.equipment.filter((e) => e !== item) };
+      if (item === "none") {
+        return {
+          ...prev,
+          equipment: ["none"],
+          home_equipment_details: [],
+        };
       }
-      return { ...prev, equipment: [...prev.equipment, item] };
+      const withoutNone = prev.equipment.filter((e) => e !== "none");
+      const exists = withoutNone.includes(item);
+      const next = exists
+        ? withoutNone.filter((e) => e !== item)
+        : [...withoutNone, item];
+      return {
+        ...prev,
+        equipment: next,
+        home_equipment_details: next.includes("home_equipment")
+          ? prev.home_equipment_details
+          : [],
+      };
+    });
+  }
+
+  function toggleHomeEquipmentDetail(item: string) {
+    setForm((prev) => {
+      const exists = prev.home_equipment_details.includes(item);
+      return {
+        ...prev,
+        home_equipment_details: exists
+          ? prev.home_equipment_details.filter((e) => e !== item)
+          : [...prev.home_equipment_details, item],
+      };
+    });
+  }
+
+  function toggleGoal(goal: (typeof GOAL_OPTIONS)[number]) {
+    setForm((prev) => {
+      const exists = prev.goals.includes(goal);
+      return {
+        ...prev,
+        goals: exists
+          ? prev.goals.filter((g) => g !== goal)
+          : [...prev.goals, goal],
+      };
     });
   }
 
@@ -179,9 +262,19 @@ export function OnboardingWizard({
       case 4:
         payload = { occupation: form.occupation };
         break;
-      case 5:
-        payload = { equipment: form.equipment };
+      case 5: {
+        const chipDetails = form.home_equipment_details.filter((item) =>
+          (HOME_EQUIPMENT_CHOICES as readonly string[]).includes(item),
+        );
+        const customDetails = normalizeCommaList(customHomeEquipText);
+        payload = {
+          equipment: form.equipment,
+          home_equipment_details: selectedHomeEquipment
+            ? Array.from(new Set([...chipDetails, ...customDetails]))
+            : [],
+        };
         break;
+      }
       case 6:
         payload = {
           minutes_per_day: form.minutes_per_day,
@@ -191,9 +284,12 @@ export function OnboardingWizard({
         };
         break;
       case 7:
-        payload = { primary_goal: form.primary_goal };
+        payload = { goals: form.goals };
         break;
       case 8:
+        payload = { body_tendency: form.body_tendency };
+        break;
+      case 9:
         payload = {
           diet_type: form.diet_type,
           allergies: normalizeCommaList(allergiesText),
@@ -217,7 +313,7 @@ export function OnboardingWizard({
         setSavedNotice(`Step ${step} saved.`);
         setStep((prev) => prev + 1);
       } else {
-        router.push(isEditing ? "/dashboard" : "/awakening");
+        router.push(isEditing || awakeningCompleted ? "/dashboard" : "/awakening");
         router.refresh();
       }
     } finally {
@@ -227,7 +323,6 @@ export function OnboardingWizard({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-      {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p
@@ -574,30 +669,105 @@ export function OnboardingWizard({
               </div>
             )}
 
-            {/* STEP 5: Equipment */}
+            {/* STEP 5: Equipment (GYM / Home Equipment + follow-up / No Equipment) */}
             {step === 5 && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {EQUIPMENT_OPTIONS.map((item) => {
-                  const active = form.equipment.includes(item);
-                  return (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => toggleEquipment(item)}
-                      className={cn(
-                        "flex items-center justify-between border px-4 py-3.5 text-left text-sm transition",
-                        active
-                          ? "border-purple-400 bg-purple-500/20 text-white"
-                          : "border-white/15 bg-[#050915]/80 text-slate-300 hover:border-sky-400/50",
-                      )}
-                    >
-                      <span>{EQUIPMENT_LABELS[item]}</span>
-                      {active && (
-                        <Check className="h-4 w-4 text-purple-300" aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
+              <div className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {EQUIPMENT_PRIMARY_OPTIONS.map((option) => {
+                    const meta = EQUIPMENT_PRIMARY_META[option];
+                    const Icon = meta.icon;
+                    const active = form.equipment.includes(option);
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => togglePrimaryEquipment(option)}
+                        aria-pressed={active}
+                        className={cn(
+                          "flex flex-col justify-between gap-3 border p-4 text-left transition",
+                          active
+                            ? "border-purple-400 bg-purple-500/20 text-white shadow-[0_0_20px_-8px_rgba(168,85,247,0.85)]"
+                            : "border-white/15 bg-[#050915]/80 text-slate-300 hover:border-sky-400/50",
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <Icon
+                            className={cn(
+                              "h-5 w-5",
+                              active ? "text-purple-200" : "text-sky-300",
+                            )}
+                            aria-hidden="true"
+                          />
+                          {active && (
+                            <Check className="h-4 w-4 text-purple-200" aria-hidden="true" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-display text-sm font-bold uppercase tracking-[0.06em]">
+                            {meta.label}
+                          </p>
+                          <p className="mt-1 text-xs leading-snug text-slate-400">
+                            {meta.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Conditional follow-up shown immediately after selecting Home Equipment */}
+                {selectedHomeEquipment && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-4 border border-sky-400/35 bg-[#040916]/90 p-5"
+                  >
+                    <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-sky-300">
+                      What home equipment do you have?
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {HOME_EQUIPMENT_CHOICES.map((gear) => {
+                        const checked = form.home_equipment_details.includes(gear);
+                        return (
+                          <button
+                            key={gear}
+                            type="button"
+                            onClick={() => toggleHomeEquipmentDetail(gear)}
+                            aria-pressed={checked}
+                            className={cn(
+                              "flex items-center justify-between border px-3.5 py-2.5 text-left text-xs font-medium transition",
+                              checked
+                                ? "border-sky-400 bg-sky-500/20 text-white"
+                                : "border-white/10 bg-[#070d1c] text-slate-300 hover:border-sky-400/45",
+                            )}
+                          >
+                            <span>{HOME_EQUIP_LABELS[gear]}</span>
+                            {checked && (
+                              <Check className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="ob-custom-home-equip"
+                        className="block font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-slate-300"
+                      >
+                        Other home equipment (Optional, comma-separated)
+                      </label>
+                      <input
+                        id="ob-custom-home-equip"
+                        type="text"
+                        value={customHomeEquipText}
+                        onChange={(e) => setCustomHomeEquipText(e.target.value)}
+                        placeholder="e.g., dip bars, weighted vest, ab roller"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </motion.div>
+                )}
               </div>
             )}
 
@@ -682,34 +852,110 @@ export function OnboardingWizard({
               </div>
             )}
 
-            {/* STEP 7: Goal */}
+            {/* STEP 7: Multi-Select Goals */}
             {step === 7 && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {GOAL_OPTIONS.map((goal) => {
-                  const active = form.primary_goal === goal;
-                  return (
-                    <button
-                      key={goal}
-                      type="button"
-                      onClick={() =>
-                        setForm((p) => ({ ...p, primary_goal: goal }))
-                      }
-                      className={cn(
-                        "border px-4 py-3.5 text-left font-hud text-sm font-bold uppercase tracking-[0.14em] transition",
-                        active
-                          ? "border-purple-400 bg-purple-500/20 text-white"
-                          : "border-white/15 bg-[#050915]/80 text-slate-300 hover:border-sky-400/50",
-                      )}
-                    >
-                      {GOAL_LABELS[goal]}
-                    </button>
-                  );
-                })}
+              <div className="space-y-3">
+                <p className="text-xs text-slate-300">
+                  Select <strong>one or more goals</strong> — your plan will
+                  balance volume around every goal you choose.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {GOAL_OPTIONS.map((goal) => {
+                    const active = form.goals.includes(goal);
+                    return (
+                      <button
+                        key={goal}
+                        type="button"
+                        onClick={() => toggleGoal(goal)}
+                        aria-pressed={active}
+                        className={cn(
+                          "flex items-center justify-between border px-4 py-3.5 text-left font-hud text-sm font-bold uppercase tracking-[0.14em] transition",
+                          active
+                            ? "border-purple-400 bg-purple-500/20 text-white shadow-[0_0_18px_-8px_rgba(168,85,247,0.8)]"
+                            : "border-white/15 bg-[#050915]/80 text-slate-300 hover:border-sky-400/50",
+                        )}
+                      >
+                        <span>{GOAL_LABELS[goal]}</span>
+                        {active && (
+                          <Check className="h-4 w-4 text-purple-200" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-slate-400">
+                  Selected: {form.goals.length} goal(s)
+                </p>
               </div>
             )}
 
-            {/* STEP 8: Nutrition Preferences */}
+            {/* STEP 8: NEW Body Tendency / Weight Response */}
             {step === 8 && (
+              <div className="space-y-4">
+                <p className="text-xs leading-relaxed text-slate-300">
+                  Everyone responds to food differently. Pick the description
+                  that matches your body best so your workout and nutrition
+                  targets adapt safely and realistically.
+                </p>
+
+                <div className="space-y-3">
+                  {BODY_TENDENCY_GUIDES.map((guide) => {
+                    const active = form.body_tendency === guide.id;
+                    return (
+                      <button
+                        key={guide.id}
+                        type="button"
+                        onClick={() =>
+                          setForm((p) => ({ ...p, body_tendency: guide.id }))
+                        }
+                        aria-pressed={active}
+                        className={cn(
+                          "flex w-full items-start justify-between gap-4 border p-4 text-left transition",
+                          active
+                            ? "border-purple-400 bg-purple-500/20 text-white shadow-[0_0_22px_-8px_rgba(168,85,247,0.8)]"
+                            : "border-white/15 bg-[#050915]/80 text-slate-300 hover:border-sky-400/50",
+                        )}
+                      >
+                        <div>
+                          <p className="font-display text-sm font-bold uppercase tracking-[0.04em]">
+                            {guide.title}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                            {guide.description}
+                          </p>
+                        </div>
+                        {active && (
+                          <Check
+                            className="mt-0.5 h-5 w-5 shrink-0 text-purple-200"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selectedTendencyGuide && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="border border-sky-400/30 bg-sky-500/5 p-4 text-xs leading-relaxed text-slate-200"
+                  >
+                    <p className="flex items-center gap-1.5 font-hud font-bold uppercase tracking-[0.18em] text-sky-300">
+                      <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                      How Your Plan Adapts
+                    </p>
+                    <p className="mt-2">{selectedTendencyGuide.planApproach}</p>
+                    <p className="mt-1.5 text-[11px] text-emerald-300">
+                      Safety guardrail: {selectedTendencyGuide.safetyNote}
+                    </p>
+                  </motion.div>
+                )}
+              </div>
+            )}
+
+            {/* STEP 9: Nutrition Preferences */}
+            {step === 9 && (
               <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -722,7 +968,8 @@ export function OnboardingWizard({
                       onChange={(e) =>
                         setForm((p) => ({
                           ...p,
-                          diet_type: (e.target.value || null) as OnboardingRecord["diet_type"],
+                          diet_type: (e.target.value ||
+                            null) as OnboardingRecord["diet_type"],
                         }))
                       }
                       className={INPUT_CLASS}
@@ -745,7 +992,8 @@ export function OnboardingWizard({
                       onChange={(e) =>
                         setForm((p) => ({
                           ...p,
-                          living_situation: e.target.value as OnboardingRecord["living_situation"],
+                          living_situation: e.target
+                            .value as OnboardingRecord["living_situation"],
                         }))
                       }
                       className={INPUT_CLASS}
@@ -873,7 +1121,9 @@ export function OnboardingWizard({
               : step === TOTAL_STEPS
                 ? isEditing
                   ? "Save Profile"
-                  : "Finish & Enter Awakening"
+                  : awakeningCompleted
+                    ? "Complete & Go to Dashboard"
+                    : "Complete & Enter Awakening"
                 : "Save & Continue"}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -12,15 +12,19 @@ import { CharacterArtwork } from "../character-selection/CharacterArtwork";
 
 interface AwakeningSequenceProps {
   character: CharacterProfile;
+  onboardingCompleted?: boolean;
 }
 
 /**
  * Character-specific, skippable, keyboard-accessible Awakening Quest sequence.
- * Per docs/SPEC.md section 7:
- * - Accept marks awakening complete and shows congratulatory message.
+ * Shown right after character selection:
+ * - Accept marks awakening complete and proceeds to Fitness Onboarding (if not done) or Dashboard.
  * - Decline returns cleanly to /dashboard preview with NO penalty.
  */
-export function AwakeningSequence({ character }: AwakeningSequenceProps) {
+export function AwakeningSequence({
+  character,
+  onboardingCompleted = false,
+}: AwakeningSequenceProps) {
   const router = useRouter();
   const [stage, setStage] = useState<"intro" | "prompt" | "accepted">("intro");
   const [submitting, setSubmitting] = useState(false);
@@ -210,14 +214,14 @@ export function AwakeningSequence({ character }: AwakeningSequenceProps) {
                 {character.awakeningAcceptLine}
               </h2>
               <p className="mt-3 text-sm text-slate-300">
-                Your onboarding profile and {character.name} path are saved to
-                your account. Returning visits will take you directly to your
-                dashboard.
+                {onboardingCompleted
+                  ? `Your ${character.name} path is ready. Returning visits go directly to your dashboard.`
+                  : `Your ${character.name} path is active. Next, complete Fitness Onboarding so we can tailor your training and nutrition safely.`}
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  router.push("/dashboard");
+                  router.push(onboardingCompleted ? "/dashboard" : "/onboarding");
                   router.refresh();
                 }}
                 className="mt-7 inline-flex items-center gap-2 rounded-full border-2 px-8 py-3 font-hud text-xs font-extrabold uppercase tracking-[0.22em] text-white transition hover:brightness-115"
@@ -226,7 +230,9 @@ export function AwakeningSequence({ character }: AwakeningSequenceProps) {
                   background: `linear-gradient(90deg, rgba(${character.accentRgb}, 0.55), rgba(${character.accentRgb}, 0.35))`,
                 }}
               >
-                Enter Dashboard
+                {onboardingCompleted
+                  ? "Enter Dashboard"
+                  : "Continue to Fitness Onboarding"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </motion.div>

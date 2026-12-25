@@ -5,7 +5,9 @@ import {
   step1BodySchema,
   step3HealthSchema,
   step5EquipmentSchema,
-  step8NutritionSchema,
+  step7GoalsSchema,
+  step8BodyTendencySchema,
+  step9NutritionSchema,
 } from "./onboarding";
 
 describe("onboarding validation & safety rules", () => {
@@ -63,11 +65,59 @@ describe("onboarding validation & safety rules", () => {
     ).toBe(false);
   });
 
-  it("requires at least one equipment choice and non-negative INR budget", () => {
-    expect(step5EquipmentSchema.safeParse({ equipment: [] }).success).toBe(false);
-    expect(step5EquipmentSchema.safeParse({ equipment: ["none"] }).success).toBe(true);
+  it("validates gym / home equipment (requiring details when selected) / no equipment", () => {
     expect(
-      step8NutritionSchema.safeParse({
+      step5EquipmentSchema.safeParse({ equipment: [] }).success,
+    ).toBe(false);
+    expect(
+      step5EquipmentSchema.safeParse({ equipment: ["none"] }).success,
+    ).toBe(true);
+    expect(
+      step5EquipmentSchema.safeParse({ equipment: ["gym"] }).success,
+    ).toBe(true);
+    expect(
+      step5EquipmentSchema.safeParse({
+        equipment: ["home_equipment"],
+        home_equipment_details: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      step5EquipmentSchema.safeParse({
+        equipment: ["home_equipment"],
+        home_equipment_details: ["dumbbells", "pull_up_bar"],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("requires at least one goal and supports multi-select", () => {
+    expect(step7GoalsSchema.safeParse({ goals: [] }).success).toBe(false);
+    expect(
+      step7GoalsSchema.safeParse({ goals: ["lean_muscle", "endurance", "strength"] })
+        .success,
+    ).toBe(true);
+  });
+
+  it("validates body tendency options", () => {
+    expect(
+      step8BodyTendencySchema.safeParse({ body_tendency: "hard_gainer" })
+        .success,
+    ).toBe(true);
+    expect(
+      step8BodyTendencySchema.safeParse({ body_tendency: "easy_gainer" })
+        .success,
+    ).toBe(true);
+    expect(
+      step8BodyTendencySchema.safeParse({ body_tendency: "fluctuating" })
+        .success,
+    ).toBe(true);
+    expect(
+      step8BodyTendencySchema.safeParse({ body_tendency: "invalid" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects negative INR budgets", () => {
+    expect(
+      step9NutritionSchema.safeParse({
         diet_type: "vegetarian",
         daily_budget_inr: -50,
         cooking_facilities: "stove",

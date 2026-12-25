@@ -184,25 +184,6 @@ export default async function DashboardPage() {
             </Link>
 
             <Link
-              href="/onboarding"
-              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-sky-400/55"
-            >
-              {onboardingDone ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
-              )}
-              <div>
-                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
-                  2. Onboarding
-                </p>
-                <p className="text-xs text-slate-400">
-                  {onboardingDone ? "Completed" : "Resume wizard"}
-                </p>
-              </div>
-            </Link>
-
-            <Link
               href="/awakening"
               className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-purple-400/55"
             >
@@ -213,10 +194,29 @@ export default async function DashboardPage() {
               )}
               <div>
                 <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
-                  3. Awakening Quest
+                  2. Awakening Quest
                 </p>
                 <p className="text-xs text-slate-400">
                   {awakeningDone ? "Accepted" : "Enter sequence"}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/onboarding"
+              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-sky-400/55"
+            >
+              {onboardingDone ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+              ) : (
+                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
+              )}
+              <div>
+                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
+                  3. Onboarding
+                </p>
+                <p className="text-xs text-slate-400">
+                  {onboardingDone ? "Completed" : "Resume wizard"}
                 </p>
               </div>
             </Link>

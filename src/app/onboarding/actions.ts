@@ -10,8 +10,9 @@ import {
   step4OccupationSchema,
   step5EquipmentSchema,
   step6ScheduleSchema,
-  step7GoalSchema,
-  step8NutritionSchema,
+  step7GoalsSchema,
+  step8BodyTendencySchema,
+  step9NutritionSchema,
 } from "@/lib/validation/onboarding";
 
 export interface StepSaveResult {
@@ -146,7 +147,13 @@ export async function saveOnboardingStepAction(
       if (!parsed.success) {
         return { ok: false, error: parsed.error.issues[0]?.message };
       }
-      updateFields = { equipment: parsed.data.equipment };
+      const hasHome = parsed.data.equipment.includes("home_equipment");
+      updateFields = {
+        equipment: parsed.data.equipment,
+        home_equipment_details: hasHome
+          ? parsed.data.home_equipment_details
+          : [],
+      };
       break;
     }
     case 6: {
@@ -166,15 +173,26 @@ export async function saveOnboardingStepAction(
       break;
     }
     case 7: {
-      const parsed = step7GoalSchema.safeParse(rawPayload);
+      const parsed = step7GoalsSchema.safeParse(rawPayload);
       if (!parsed.success) {
         return { ok: false, error: parsed.error.issues[0]?.message };
       }
-      updateFields = { primary_goal: parsed.data.primary_goal };
+      updateFields = {
+        goals: parsed.data.goals,
+        primary_goal: parsed.data.goals[0] ?? null,
+      };
       break;
     }
     case 8: {
-      const parsed = step8NutritionSchema.safeParse(rawPayload);
+      const parsed = step8BodyTendencySchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues[0]?.message };
+      }
+      updateFields = { body_tendency: parsed.data.body_tendency };
+      break;
+    }
+    case 9: {
+      const parsed = step9NutritionSchema.safeParse(rawPayload);
       if (!parsed.success) {
         return { ok: false, error: parsed.error.issues[0]?.message };
       }
@@ -203,7 +221,7 @@ export async function saveOnboardingStepAction(
     return { ok: false, error: updateError.message };
   }
 
-  if (step === 8) {
+  if (step === 9) {
     const nowIso = new Date().toISOString();
     await supabase
       .from("fitness_assessments")
@@ -252,5 +270,6 @@ export async function acceptAwakeningAction(): Promise<{
 
   revalidatePath("/dashboard");
   revalidatePath("/awakening");
+  revalidatePath("/onboarding");
   return { ok: true };
 }

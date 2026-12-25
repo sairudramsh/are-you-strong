@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCharacterBySlug } from "@/lib/characters";
 import {
   EMPTY_ONBOARDING_RECORD,
+  EQUIPMENT_PRIMARY_OPTIONS,
+  GOAL_OPTIONS,
   type HealthScreeningAnswers,
   type OnboardingRecord,
 } from "@/lib/validation/onboarding";
@@ -62,9 +64,8 @@ export default async function OnboardingPage({
       .maybeSingle(),
   ]);
 
-  // Per acceptance criteria: finished users are NOT sent through onboarding again.
   if (profile?.onboarding_completed && !isEditing) {
-    redirect(profile.awakening_completed ? "/dashboard" : "/awakening");
+    redirect("/dashboard");
   }
 
   const joined = Array.isArray(activeCharRow?.characters)
@@ -78,6 +79,28 @@ export default async function OnboardingPage({
     disabilities?: string;
     mobility_limits?: string;
   };
+
+  // Normalize stored legacy equipment values cleanly to the new 3 options
+  const rawEquip: string[] = Array.isArray(assessment?.equipment)
+    ? assessment.equipment
+    : [];
+  const mappedEquip = rawEquip
+    .map((e) => (e === "full_gym" ? "gym" : e === "home_gym" ? "home_equipment" : e))
+    .filter((e): e is (typeof EQUIPMENT_PRIMARY_OPTIONS)[number] =>
+      (EQUIPMENT_PRIMARY_OPTIONS as readonly string[]).includes(e),
+    );
+
+  // Merge multi-select `goals` array with legacy single `primary_goal` if needed
+  const rawGoals: string[] =
+    Array.isArray(assessment?.goals) && assessment.goals.length > 0
+      ? assessment.goals
+      : assessment?.primary_goal
+        ? [assessment.primary_goal]
+        : [];
+  const mappedGoals = rawGoals.filter(
+    (g): g is (typeof GOAL_OPTIONS)[number] =>
+      (GOAL_OPTIONS as readonly string[]).includes(g),
+  );
 
   const initialRecord: OnboardingRecord = {
     age: assessment?.age ?? EMPTY_ONBOARDING_RECORD.age,
@@ -112,9 +135,10 @@ export default async function OnboardingPage({
     occupation:
       (assessment?.occupation as OnboardingRecord["occupation"]) ?? null,
     equipment:
-      Array.isArray(assessment?.equipment) && assessment.equipment.length > 0
-        ? (assessment.equipment as OnboardingRecord["equipment"])
-        : EMPTY_ONBOARDING_RECORD.equipment,
+      mappedEquip.length > 0 ? mappedEquip : EMPTY_ONBOARDING_RECORD.equipment,
+    home_equipment_details: Array.isArray(assessment?.home_equipment_details)
+      ? assessment.home_equipment_details
+      : [],
     minutes_per_day:
       assessment?.minutes_per_day ?? EMPTY_ONBOARDING_RECORD.minutes_per_day,
     training_days:
@@ -128,8 +152,9 @@ export default async function OnboardingPage({
         : EMPTY_ONBOARDING_RECORD.rest_days,
     training_location:
       assessment?.training_location ?? EMPTY_ONBOARDING_RECORD.training_location,
-    primary_goal:
-      (assessment?.primary_goal as OnboardingRecord["primary_goal"]) ?? null,
+    goals: mappedGoals,
+    body_tendency:
+      (assessment?.body_tendency as OnboardingRecord["body_tendency"]) ?? null,
     diet_type: (assessment?.diet_type as OnboardingRecord["diet_type"]) ?? null,
     allergies: Array.isArray(assessment?.allergies) ? assessment.allergies : [],
     diet_restrictions: Array.isArray(assessment?.diet_restrictions)
@@ -156,6 +181,7 @@ export default async function OnboardingPage({
       initialRecord={initialRecord}
       character={character}
       isEditing={isEditing}
+      awakeningCompleted={Boolean(profile?.awakening_completed)}
     />
   );
 }

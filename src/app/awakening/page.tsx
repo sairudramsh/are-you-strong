@@ -50,5 +50,10 @@ export default async function AwakeningPage({
   const character =
     (joined?.slug ? getCharacterBySlug(joined.slug) : undefined) ?? CHARACTERS[0]!;
 
-  return <AwakeningSequence character={character} />;
+  return (
+    <AwakeningSequence
+      character={character}
+      onboardingCompleted={Boolean(profile?.onboarding_completed)}
+    />
+  );
 }

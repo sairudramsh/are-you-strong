@@ -75,14 +75,14 @@ export function CharacterConfirmation({
                 <p>
                   Saved securely to your <strong>AYS Supabase account</strong>{" "}
                   (`user_characters` — history preserved when switching paths).
-                  Next up in <strong>Phase 3</strong>: Fitness Onboarding and
-                  your Awakening Sequence.
+                  Enter your <strong>Awakening Sequence</strong> next, followed
+                  by Fitness Onboarding.
                 </p>
               ) : (
                 <p>
                   Saved locally in your browser preview.{" "}
                   <strong>Sign in or register</strong> to save your character
-                  choice permanently to your AYS account across devices.
+                  choice permanently and launch your Awakening Sequence.
                 </p>
               )}
             </div>
@@ -91,7 +91,7 @@ export function CharacterConfirmation({
               <Link
                 href={
                   savedRecord.persistenceMode === "supabase"
-                    ? "/onboarding"
+                    ? "/awakening?replay=1"
                     : "/register"
                 }
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 px-6 py-3 font-hud text-xs font-extrabold uppercase tracking-[0.2em] text-white transition hover:brightness-115"
@@ -101,7 +101,7 @@ export function CharacterConfirmation({
                 }}
               >
                 {savedRecord.persistenceMode === "supabase"
-                  ? "Continue to Fitness Onboarding"
+                  ? "Enter Awakening Sequence"
                   : "Sign Up to Save Choice"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>

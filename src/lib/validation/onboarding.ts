@@ -8,13 +8,26 @@ export const OCCUPATIONS = [
   "athlete",
   "other",
 ] as const;
-export const EQUIPMENT_OPTIONS = [
+
+/** Step 5 primary choices */
+export const EQUIPMENT_PRIMARY_OPTIONS = [
+  "gym",
+  "home_equipment",
   "none",
-  "dumbbells",
-  "bands",
-  "home_gym",
-  "full_gym",
 ] as const;
+
+/** Step 5 follow-up chips when "Home Equipment" is selected */
+export const HOME_EQUIPMENT_CHOICES = [
+  "dumbbells",
+  "resistance_bands",
+  "pull_up_bar",
+  "bench",
+  "kettlebell",
+  "barbell_plates",
+  "jump_rope",
+  "yoga_mat",
+] as const;
+
 export const GOAL_OPTIONS = [
   "lean_muscle",
   "muscle",
@@ -24,6 +37,14 @@ export const GOAL_OPTIONS = [
   "athletic",
   "combat",
 ] as const;
+
+/** Step 8 body tendency / weight-change response */
+export const BODY_TENDENCY_OPTIONS = [
+  "hard_gainer",
+  "easy_gainer",
+  "fluctuating",
+] as const;
+
 export const DIET_TYPES = [
   "vegetarian",
   "eggetarian",
@@ -48,11 +69,44 @@ export interface HealthScreeningAnswers {
   doctorAdvisedAgainstExercise: boolean;
 }
 
-/**
- * Per docs/SPEC.md section 6:
- * Any positive screening answer triggers medical clearance guidance and limits
- * the programme to gentle activity until the user confirms clearance.
- */
+export interface BodyTendencyPlanGuide {
+  id: (typeof BODY_TENDENCY_OPTIONS)[number];
+  title: string;
+  description: string;
+  planApproach: string;
+  safetyNote: string;
+}
+
+export const BODY_TENDENCY_GUIDES: readonly BodyTendencyPlanGuide[] = [
+  {
+    id: "hard_gainer",
+    title: "Thin even after eating a lot",
+    description:
+      "Fast energy burn or high daily activity makes it difficult to gain weight or muscle.",
+    planApproach:
+      "Small safe calorie surplus (up to ~10%), calorie-dense whole foods (peanuts, oats, milk/curd, rice, dal), progressive strength training, and moderate cardio so recovery stays strong.",
+    safetyNote: "No force-feeding or junk-bulk targets.",
+  },
+  {
+    id: "easy_gainer",
+    title: "Gains fat even when eating less",
+    description:
+      "Body holds onto energy easily and fat gain happens faster with small surpluses.",
+    planApproach:
+      "Protein-first, high-fiber filling meals, gentle sustainable deficit (capped at ~15%), consistent resistance training, and daily walking/NEAT targets.",
+    safetyNote: "Never extreme calorie cuts or punishment cardio.",
+  },
+  {
+    id: "fluctuating",
+    title: "Gains weight when eating more, loses quickly when eating less",
+    description:
+      "Body weight shifts noticeably depending on daily meal intake and routine consistency.",
+    planApproach:
+      "Steady meal timing, consistent protein intake at every meal, balanced maintenance-centered calories with micro-adjustments (±5–10%) based on weekly trends instead of crash swings.",
+    safetyNote: "Focuses on predictable weekly habits and recovery.",
+  },
+] as const;
+
 export function requiresMedicalClearance(
   screening: Partial<HealthScreeningAnswers>,
 ): boolean {
@@ -110,11 +164,26 @@ export const step4OccupationSchema = z.object({
   occupation: z.enum(OCCUPATIONS),
 });
 
-export const step5EquipmentSchema = z.object({
-  equipment: z
-    .array(z.enum(EQUIPMENT_OPTIONS))
-    .min(1, "Select at least one equipment option (choose 'No equipment' if training bodyweight)."),
-});
+export const step5EquipmentSchema = z
+  .object({
+    equipment: z
+      .array(z.enum(EQUIPMENT_PRIMARY_OPTIONS))
+      .min(1, "Select GYM, Home Equipment, or No Equipment."),
+    home_equipment_details: z
+      .array(z.string().trim().min(1).max(60))
+      .max(25)
+      .default([]),
+  })
+  .refine(
+    (data) =>
+      !data.equipment.includes("home_equipment") ||
+      data.home_equipment_details.length > 0,
+    {
+      message:
+        "Tell us which home equipment you have (select at least one item or enter your own).",
+      path: ["home_equipment_details"],
+    },
+  );
 
 export const step6ScheduleSchema = z.object({
   minutes_per_day: z.coerce
@@ -126,14 +195,26 @@ export const step6ScheduleSchema = z.object({
     .array(z.number().int().min(1).max(7))
     .min(1, "Select at least 1 training day."),
   rest_days: z.array(z.number().int().min(1).max(7)).default([]),
-  training_location: z.string().trim().min(1, "Select your training location.").max(64),
+  training_location: z
+    .string()
+    .trim()
+    .min(1, "Select your training location.")
+    .max(64),
 });
 
-export const step7GoalSchema = z.object({
-  primary_goal: z.enum(GOAL_OPTIONS),
+export const step7GoalsSchema = z.object({
+  goals: z
+    .array(z.enum(GOAL_OPTIONS))
+    .min(1, "Select at least one training goal."),
 });
 
-export const step8NutritionSchema = z.object({
+export const step8BodyTendencySchema = z.object({
+  body_tendency: z.enum(BODY_TENDENCY_OPTIONS, {
+    message: "Select the option that best matches your body.",
+  }),
+});
+
+export const step9NutritionSchema = z.object({
   diet_type: z.enum(DIET_TYPES),
   allergies: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
   diet_restrictions: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
@@ -142,7 +223,11 @@ export const step8NutritionSchema = z.object({
     .min(0, "Budget cannot be negative.")
     .max(50000, "Enter a realistic daily budget in INR."),
   available_foods: z.array(z.string().trim().min(1).max(60)).max(40).default([]),
-  cooking_facilities: z.string().trim().min(1, "Describe your cooking setup.").max(120),
+  cooking_facilities: z
+    .string()
+    .trim()
+    .min(1, "Describe your cooking setup.")
+    .max(120),
   living_situation: z.enum(LIVING_SITUATIONS),
 });
 
@@ -161,12 +246,14 @@ export interface OnboardingRecord {
   mobility_limits: string;
   excluded_exercises: string[];
   occupation: (typeof OCCUPATIONS)[number] | null;
-  equipment: (typeof EQUIPMENT_OPTIONS)[number][];
+  equipment: (typeof EQUIPMENT_PRIMARY_OPTIONS)[number][];
+  home_equipment_details: string[];
   minutes_per_day: number | null;
   training_days: number[];
   rest_days: number[];
   training_location: string;
-  primary_goal: (typeof GOAL_OPTIONS)[number] | null;
+  goals: (typeof GOAL_OPTIONS)[number][];
+  body_tendency: (typeof BODY_TENDENCY_OPTIONS)[number] | null;
   diet_type: (typeof DIET_TYPES)[number] | null;
   allergies: string[];
   diet_restrictions: string[];
@@ -198,11 +285,13 @@ export const EMPTY_ONBOARDING_RECORD: OnboardingRecord = {
   excluded_exercises: [],
   occupation: null,
   equipment: ["none"],
+  home_equipment_details: [],
   minutes_per_day: 45,
   training_days: [1, 2, 3, 5, 6],
   rest_days: [4, 7],
   training_location: "home",
-  primary_goal: null,
+  goals: [],
+  body_tendency: null,
   diet_type: null,
   allergies: [],
   diet_restrictions: [],
