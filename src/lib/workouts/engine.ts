@@ -8,9 +8,15 @@ import {
 } from "./exercises";
 import { getTemplateForCharacter } from "./templates";
 
+export type PlanPhaseNumber = 1 | 2 | 3 | 4;
+
 export interface WorkoutGenerationInput {
   characterSlug: CharacterSlug;
   experienceLevel: ExerciseDifficulty;
+  /** Optional progressive phase (1=Foundation starter -> 2=Build -> 3=Peak -> 4=Mastery). */
+  phaseNumber?: PlanPhaseNumber;
+  /** When true (previewing future phases), allows viewing phase target complexity beyond current level. */
+  isPhasePreview?: boolean;
   equipmentPrimary: string[]; // 'gym', 'home_equipment', 'none'
   homeEquipmentDetails?: string[]; // 'dumbbells', 'resistance_bands', 'pull_up_bar', etc.
   minutesPerDay: number;
@@ -53,6 +59,9 @@ export interface GeneratedWorkoutPlan {
   characterSlug: CharacterSlug;
   templateSlug: string;
   planName: string;
+  phaseNumber: PlanPhaseNumber;
+  phaseLabel: string;
+  complexityScore: number; // average exercise difficulty 1.0 - 3.0
   experienceApplied: ExerciseDifficulty;
   gentleActivityOnly: boolean;
   estimatedWeeklyMinutes: number;
@@ -164,21 +173,51 @@ function estimateSlotMinutes(sets: number, restSeconds: number): number {
   return Math.max(4, Math.ceil(sets * (workMinutesPerSet + restMinutesPerSet)));
 }
 
-function scaleSetsForLevel(
+const PHASE_LEVEL_CAP: Record<PlanPhaseNumber, ExerciseDifficulty> = {
+  1: "beginner",
+  2: "intermediate",
+  3: "advanced",
+  4: "advanced",
+};
+
+const PHASE_LABELS: Record<PlanPhaseNumber, string> = {
+  1: "Phase 1 · Starter Foundation",
+  2: "Phase 2 · Intermediate Build",
+  3: "Phase 3 · Peak Complexity",
+  4: "Phase 4 · Mastery & Deload Rhythm",
+};
+
+function scaleSetsForPhase(
   baseSets: number,
   level: ExerciseDifficulty,
   gentleOnly: boolean,
+  phaseNumber?: PlanPhaseNumber,
 ): number {
   if (gentleOnly) return Math.min(2, baseSets);
+  if (phaseNumber === 1) return Math.max(2, baseSets - 1);
+  if (phaseNumber === 2) return baseSets;
+  if (phaseNumber === 3) return Math.min(5, baseSets + 1);
+  if (phaseNumber === 4) return baseSets;
   if (level === "beginner") return Math.max(2, baseSets - 1);
   if (level === "advanced") return Math.min(5, baseSets + 1);
   return baseSets;
 }
 
+function scaleRestForPhase(
+  baseRest: number,
+  phaseNumber?: PlanPhaseNumber,
+): number {
+  if (baseRest === 0) return 0;
+  if (phaseNumber === 1) return baseRest + 15; // extra recovery buffer at start
+  if (phaseNumber === 3) return Math.max(30, baseRest - 10); // sharper density at peak
+  return baseRest;
+}
+
 /**
  * Rule-based, deterministic workout plan generator (zero paid AI APIs).
- * Respects experience level, equipment, injuries/exclusions, medical clearance,
- * time budget, and rest days — and transparently reports dropped slots.
+ * Respects experience level, progressive phase complexity, equipment,
+ * injuries/exclusions, medical clearance, time budget, and rest days —
+ * and transparently reports dropped slots.
  */
 export function generateWorkoutPlan(
   input: WorkoutGenerationInput,
@@ -187,9 +226,25 @@ export function generateWorkoutPlan(
   const gentleActivityOnly =
     Boolean(input.medicalClearanceRequired) &&
     !Boolean(input.medicalClearanceConfirmed);
-  const effectiveLevel: ExerciseDifficulty = gentleActivityOnly
-    ? "beginner"
-    : input.experienceLevel;
+
+  const requestedPhase: PlanPhaseNumber = input.phaseNumber ?? 3;
+  let effectiveLevel: ExerciseDifficulty;
+  if (gentleActivityOnly) {
+    effectiveLevel = "beginner";
+  } else if (input.phaseNumber) {
+    const phaseCap = PHASE_LEVEL_CAP[input.phaseNumber];
+    if (input.isPhasePreview) {
+      effectiveLevel = phaseCap;
+    } else {
+      // Never push beyond user's current level OR the phase's progression cap
+      effectiveLevel =
+        DIFFICULTY_RANK[phaseCap] < DIFFICULTY_RANK[input.experienceLevel]
+          ? phaseCap
+          : input.experienceLevel;
+    }
+  } else {
+    effectiveLevel = input.experienceLevel;
+  }
 
   const usableEquipment = resolveUsableEquipment(
     input.equipmentPrimary,
@@ -279,9 +334,13 @@ export function generateWorkoutPlan(
         chosen = preferred;
       } else {
         // Find safest movement-pattern substitute within user's level & equipment
-        const substitute = EXERCISE_LIBRARY.find(
+        // Prefer the highest safe difficulty allowed in this phase so Phase 2/3 actually step up!
+        const candidates = EXERCISE_LIBRARY.filter(
           (ex) => ex.movementPattern === slot.movementPattern && isSafe(ex),
+        ).sort(
+          (a, b) => DIFFICULTY_RANK[b.difficulty] - DIFFICULTY_RANK[a.difficulty],
         );
+        const substitute = candidates[0];
         if (substitute) {
           chosen = substitute;
           substitutedFrom = preferred.name;
@@ -291,6 +350,8 @@ export function generateWorkoutPlan(
             substitutionReason = "Substituted to protect stated limitation";
           } else if (isExcludedByName(preferred, excludedSet)) {
             substitutionReason = "Substituted (excluded exercise)";
+          } else if (input.phaseNumber && input.phaseNumber <= 2) {
+            substitutionReason = `Phase ${input.phaseNumber} step-up (builds toward ${preferred.name})`;
           } else {
             substitutionReason = `Scaled to ${effectiveLevel} experience level`;
           }
@@ -305,12 +366,14 @@ export function generateWorkoutPlan(
         }
       }
 
-      const scaledSets = scaleSetsForLevel(
+      const scaledSets = scaleSetsForPhase(
         slot.sets,
         effectiveLevel,
         gentleActivityOnly,
+        input.phaseNumber,
       );
-      const slotMinutes = estimateSlotMinutes(scaledSets, slot.restSeconds);
+      const scaledRest = scaleRestForPhase(slot.restSeconds, input.phaseNumber);
+      const slotMinutes = estimateSlotMinutes(scaledSets, scaledRest);
 
       if (chosenExercises.length >= 1 && minutesUsed + slotMinutes > input.minutesPerDay) {
         droppedSlots.push({
@@ -328,7 +391,7 @@ export function generateWorkoutPlan(
         exercise: chosen,
         sets: scaledSets,
         repsOrDuration: slot.repsOrDuration,
-        restSeconds: slot.restSeconds,
+        restSeconds: scaledRest,
         progressionTarget: slot.progressionHint,
         substitutedFrom,
         substitutionReason,
@@ -354,10 +417,30 @@ export function generateWorkoutPlan(
           ? "Fluctuating focus: Keep training volume consistent every week and adjust intensity slowly based on energy."
           : null;
 
+  const activeSlots = days
+    .filter((d) => !d.isRestDay)
+    .flatMap((d) => d.exercises);
+  const complexityScore =
+    activeSlots.length > 0
+      ? Number(
+          (
+            activeSlots.reduce(
+              (sum, s) => sum + DIFFICULTY_RANK[s.exercise.difficulty],
+              0,
+            ) / activeSlots.length
+          ).toFixed(2),
+        )
+      : 0;
+
   return {
     characterSlug: input.characterSlug,
     templateSlug: template.slug,
     planName: template.name,
+    phaseNumber: requestedPhase,
+    phaseLabel: gentleActivityOnly
+      ? "Gentle Activity Mode (Clearance Pending)"
+      : PHASE_LABELS[requestedPhase],
+    complexityScore,
     experienceApplied: effectiveLevel,
     gentleActivityOnly,
     estimatedWeeklyMinutes: days.reduce((sum, d) => sum + d.estimatedMinutes, 0),

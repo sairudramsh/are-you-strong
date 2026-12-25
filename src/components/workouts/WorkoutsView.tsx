@@ -19,6 +19,7 @@ import type { CharacterProfile } from "@/lib/characters";
 import type {
   GeneratedExerciseSlot,
   GeneratedWorkoutPlan,
+  PlanPhaseNumber,
   ProgressionRecommendation,
 } from "@/lib/workouts/engine";
 import type { GeneratedCharacterRoadmap } from "@/lib/workouts/roadmap";
@@ -39,7 +40,8 @@ export interface RecentWorkoutLog {
 }
 
 interface WorkoutsViewProps {
-  plan: GeneratedWorkoutPlan;
+  phasePlans: Record<PlanPhaseNumber, GeneratedWorkoutPlan>;
+  activePhaseNumber: PlanPhaseNumber;
   roadmap: GeneratedCharacterRoadmap;
   currentMonthNumber: number;
   character: CharacterProfile;
@@ -48,7 +50,8 @@ interface WorkoutsViewProps {
 }
 
 export function WorkoutsView({
-  plan,
+  phasePlans,
+  activePhaseNumber,
   roadmap,
   currentMonthNumber,
   character,
@@ -56,7 +59,11 @@ export function WorkoutsView({
   recentLogs,
 }: WorkoutsViewProps) {
   const [view, setView] = useState<"daily" | "weekly" | "roadmap">("daily");
+  const [selectedPhase, setSelectedPhase] =
+    useState<PlanPhaseNumber>(activePhaseNumber);
   const [selectedDay, setSelectedDay] = useState(todayDayOfWeek);
+  const plan = phasePlans[selectedPhase];
+  const isPreviewingFuturePhase = selectedPhase > activePhaseNumber;
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   const [loggingSlug, setLoggingSlug] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<ProgressionRecommendation | null>(
@@ -138,7 +145,10 @@ export function WorkoutsView({
           </h1>
           <div className="mt-2 flex flex-wrap gap-2 font-hud text-[11px] font-bold uppercase tracking-[0.14em]">
             <span className="border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-sky-200">
-              Level Applied: {plan.experienceApplied}
+              {plan.phaseLabel}
+            </span>
+            <span className="border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-amber-200">
+              Complexity: {plan.complexityScore} / 3.0
             </span>
             <span className="inline-flex items-center gap-1 border border-purple-400/35 bg-purple-500/10 px-2.5 py-0.5 text-purple-200">
               <Clock className="h-3 w-3" aria-hidden="true" />~
@@ -261,6 +271,66 @@ export function WorkoutsView({
                     : "Hold Target"}
             </p>
             <p className="mt-1 leading-relaxed">{feedback.message}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Progressive Phase Selector (Start Simple -> Step Up Complexity) */}
+      {view !== "roadmap" && (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-slate-300">
+              Training Phase Progression (Starts Simple → Increases Complexity)
+            </p>
+            {isPreviewingFuturePhase && (
+              <span className="font-hud text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">
+                Previewing Future Phase · Unlock After Pain-Free Mastery
+              </span>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {roadmap.phases.map((phase) => {
+              const pNum = phase.phaseNumber as PlanPhaseNumber;
+              const pPlan = phasePlans[pNum];
+              const isSelected = selectedPhase === pNum;
+              const isCurrent = pNum === activePhaseNumber;
+              return (
+                <button
+                  key={pNum}
+                  type="button"
+                  onClick={() => setSelectedPhase(pNum)}
+                  className={cn(
+                    "border p-3 text-left transition",
+                    isSelected
+                      ? "border-purple-400 bg-purple-500/20 text-white"
+                      : "border-white/12 bg-[#050916]/85 text-slate-300 hover:border-sky-400/50",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-hud text-[10px] font-bold uppercase tracking-[0.16em] text-sky-300">
+                      Phase {pNum} · Mo {phase.startMonth}
+                      {phase.endMonth > phase.startMonth ? `–${phase.endMonth}` : ""}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded-full border px-1.5 py-0.5 font-hud text-[9px] font-bold uppercase",
+                        isCurrent
+                          ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
+                          : "border-white/15 text-slate-400",
+                      )}
+                    >
+                      {isCurrent ? "Active" : pNum > activePhaseNumber ? "Preview" : "Done"}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-display text-xs font-bold uppercase text-white">
+                    {phase.title}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10px] text-amber-200/90">
+                    Complexity {pPlan.complexityScore}/3.0 · ~{pPlan.estimatedWeeklyMinutes}m/wk
+                  </p>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -701,13 +771,28 @@ export function WorkoutsView({
                   <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                     {phase.focus}
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2 font-mono text-[10px]">
-                    <span className="border border-white/15 bg-[#050915] px-2 py-0.5 text-sky-200">
-                      {phase.effortRange}
-                    </span>
-                    <span className="border border-white/15 bg-[#050915] px-2 py-0.5 text-purple-200">
-                      {phase.volumeLabel}
-                    </span>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                    <div className="flex flex-wrap gap-2">
+                      <span className="border border-white/15 bg-[#050915] px-2 py-0.5 text-sky-200">
+                        {phase.effortRange}
+                      </span>
+                      <span className="border border-white/15 bg-[#050915] px-2 py-0.5 text-purple-200">
+                        {phase.volumeLabel}
+                      </span>
+                      <span className="border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-amber-200">
+                        Complexity {phasePlans[phase.phaseNumber as PlanPhaseNumber].complexityScore}/3.0
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPhase(phase.phaseNumber as PlanPhaseNumber);
+                        setView("daily");
+                      }}
+                      className="font-hud text-[10px] font-bold uppercase tracking-[0.14em] text-purple-300 hover:text-purple-100"
+                    >
+                      Inspect Phase {phase.phaseNumber} Workouts →
+                    </button>
                   </div>
                   <dl className="mt-3 space-y-2 border-t border-white/10 pt-3 text-xs">
                     <div>

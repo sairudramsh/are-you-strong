@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CHARACTERS, getCharacterBySlug } from "@/lib/characters";
-import { generateWorkoutPlan } from "@/lib/workouts/engine";
+import {
+  generateWorkoutPlan,
+  type GeneratedWorkoutPlan,
+  type PlanPhaseNumber,
+} from "@/lib/workouts/engine";
 import {
   generateCharacterRoadmap,
   getCurrentRoadmapMonth,
@@ -99,7 +103,7 @@ export default async function WorkoutsPage() {
   const medicalClearanceRequired = Boolean(assessment?.medical_clearance_required);
   const medicalClearanceConfirmed = Boolean(assessment?.medical_clearance_confirmed);
 
-  const plan = generateWorkoutPlan({
+  const baseWorkoutInput = {
     characterSlug: character.slug,
     experienceLevel,
     equipmentPrimary,
@@ -113,7 +117,7 @@ export default async function WorkoutsPage() {
     medicalClearanceRequired,
     medicalClearanceConfirmed,
     bodyTendency,
-  });
+  };
 
   const roadmap = generateCharacterRoadmap({
     characterSlug: character.slug,
@@ -143,6 +147,37 @@ export default async function WorkoutsPage() {
     roadmap.estimatedMonths,
   );
 
+  const activePhaseObj =
+    roadmap.phases.find(
+      (p) =>
+        currentMonthNumber >= p.startMonth && currentMonthNumber <= p.endMonth,
+    ) ?? roadmap.phases[0]!;
+  const activePhaseNumber = activePhaseObj.phaseNumber as PlanPhaseNumber;
+
+  // Build progressive phase plans (Phase 1 starter -> Phase 2 build -> Phase 3 peak -> Phase 4 mastery)
+  const phasePlans: Record<PlanPhaseNumber, GeneratedWorkoutPlan> = {
+    1: generateWorkoutPlan({
+      ...baseWorkoutInput,
+      phaseNumber: 1,
+      isPhasePreview: true,
+    }),
+    2: generateWorkoutPlan({
+      ...baseWorkoutInput,
+      phaseNumber: 2,
+      isPhasePreview: true,
+    }),
+    3: generateWorkoutPlan({
+      ...baseWorkoutInput,
+      phaseNumber: 3,
+      isPhasePreview: true,
+    }),
+    4: generateWorkoutPlan({
+      ...baseWorkoutInput,
+      phaseNumber: 4,
+      isPhasePreview: true,
+    }),
+  };
+
   const jsDay = new Date().getDay(); // 0=Sun..6=Sat
   const todayDayOfWeek = jsDay === 0 ? 7 : jsDay;
 
@@ -162,7 +197,8 @@ export default async function WorkoutsPage() {
 
   return (
     <WorkoutsView
-      plan={plan}
+      phasePlans={phasePlans}
+      activePhaseNumber={activePhaseNumber}
       roadmap={roadmap}
       currentMonthNumber={currentMonthNumber}
       character={character}

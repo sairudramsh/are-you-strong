@@ -18,6 +18,13 @@ describe("admin character severity reports", () => {
       expect(r.roadmap.monthsByLevel.beginner).toBeGreaterThan(
         r.roadmap.monthsByLevel.advanced,
       );
+      expect(r.roadmap.finalDayByLevel.intermediate).toBe(
+        r.roadmap.monthsByLevel.intermediate * 30,
+      );
+      // Complexity ramps up from Phase 1 starter to Phase 3 peak
+      expect(r.roadmap.phases[0]!.complexityScore).toBeLessThanOrEqual(
+        r.roadmap.phases[2]!.complexityScore,
+      );
     }
 
     const toji = reports.find((r) => r.characterSlug === "toji-fushiguro")!;

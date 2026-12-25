@@ -155,4 +155,45 @@ describe("workout engine", () => {
       }).action,
     ).toBe("hold");
   });
+
+  it("ramps exercise complexity progressively from Phase 1 starter to Phase 3 peak", () => {
+    const phase1 = generateWorkoutPlan({
+      characterSlug: "toji-fushiguro",
+      experienceLevel: "beginner",
+      phaseNumber: 1,
+      isPhasePreview: true,
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDays: [1, 2, 3, 5, 6],
+    });
+    const phase2 = generateWorkoutPlan({
+      characterSlug: "toji-fushiguro",
+      experienceLevel: "beginner",
+      phaseNumber: 2,
+      isPhasePreview: true,
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDays: [1, 2, 3, 5, 6],
+    });
+    const phase3 = generateWorkoutPlan({
+      characterSlug: "toji-fushiguro",
+      experienceLevel: "beginner",
+      phaseNumber: 3,
+      isPhasePreview: true,
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDays: [1, 2, 3, 5, 6],
+    });
+
+    expect(phase1.complexityScore).toBeLessThan(phase2.complexityScore);
+    expect(phase2.complexityScore).toBeLessThan(phase3.complexityScore);
+    // Phase 1 must start strictly with beginner movements
+    for (const ex of phase1.days.flatMap((d) => d.exercises.map((e) => e.exercise))) {
+      expect(ex.difficulty).toBe("beginner");
+    }
+    // Phase 3 unlocks advanced compound lifts
+    const p3Slugs = phase3.days.flatMap((d) => d.exercises.map((e) => e.exercise.slug));
+    expect(p3Slugs).toContain("barbell-back-squat");
+    expect(p3Slugs).toContain("weighted-pull-up");
+  });
 });

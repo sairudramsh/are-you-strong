@@ -1,4 +1,5 @@
 import { getCharacterBySlug } from "../characters";
+import { generateWorkoutPlan, type PlanPhaseNumber } from "../workouts/engine";
 import { getExerciseBySlug, type ExerciseDifficulty } from "../workouts/exercises";
 import { generateCharacterRoadmap } from "../workouts/roadmap";
 import { CHARACTER_WORKOUT_TEMPLATES } from "../workouts/templates";
@@ -33,7 +34,7 @@ export interface CharacterSeverityReport {
       contraindications: string[];
     }[];
   };
-  /** The final calendar day of the weekly plan (Day 7) */
+  /** Final day of the repeating 7-day weekly split */
   lastPlanDay: {
     dayNumber: number;
     title: string;
@@ -48,12 +49,19 @@ export interface CharacterSeverityReport {
       intermediate: number;
       advanced: number;
     };
+    finalDayByLevel: {
+      beginner: number;
+      intermediate: number;
+      advanced: number;
+    };
     finalGoalSummary: string;
     phases: {
-      phaseNumber: number;
+      phaseNumber: PlanPhaseNumber;
       title: string;
       startMonth: number;
       endMonth: number;
+      complexityScore: number;
+      sampleDay1Exercises: string[];
       checkpoint: string;
     }[];
   };
@@ -192,14 +200,36 @@ export function buildCharacterSeverityReports(): CharacterSeverityReport[] {
           intermediate: intRoadmap.estimatedMonths,
           advanced: advRoadmap.estimatedMonths,
         },
+        finalDayByLevel: {
+          beginner: begRoadmap.estimatedMonths * 30,
+          intermediate: intRoadmap.estimatedMonths * 30,
+          advanced: advRoadmap.estimatedMonths * 30,
+        },
         finalGoalSummary: intRoadmap.finalGoalSummary,
-        phases: intRoadmap.phases.map((p) => ({
-          phaseNumber: p.phaseNumber,
-          title: p.title,
-          startMonth: p.startMonth,
-          endMonth: p.endMonth,
-          checkpoint: p.checkpoint,
-        })),
+        phases: intRoadmap.phases.map((p) => {
+          const pNum = p.phaseNumber as PlanPhaseNumber;
+          const phasePlan = generateWorkoutPlan({
+            characterSlug: template.characterSlug,
+            experienceLevel: "intermediate",
+            phaseNumber: pNum,
+            isPhasePreview: true,
+            equipmentPrimary: ["gym"],
+            minutesPerDay: 60,
+            trainingDays: [1, 2, 3, 5, 6],
+          });
+          const day1 = phasePlan.days.find((d) => !d.isRestDay);
+          return {
+            phaseNumber: pNum,
+            title: p.title,
+            startMonth: p.startMonth,
+            endMonth: p.endMonth,
+            complexityScore: phasePlan.complexityScore,
+            sampleDay1Exercises: (day1?.exercises ?? [])
+              .slice(0, 3)
+              .map((s) => `${s.exercise.name} (${s.exercise.difficulty})`),
+            checkpoint: p.checkpoint,
+          };
+        }),
       },
     };
   });

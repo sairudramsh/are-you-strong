@@ -105,10 +105,12 @@ on conflict (user_id, role) do nothing;`}
             Character Exercise Severity &amp; Plan Inspector
           </h1>
           <p className="mt-1 text-xs text-slate-400">
-            Review every character&apos;s exercise difficulty distribution, peak
-            volume day, repeating weekly template (last training day &amp; Day 7),
-            and full multi-month progression arc (Beg / Int / Adv estimated months).
-            No user health data or private photos are accessible here.
+            Review every character&apos;s peak exercise severity,{" "}
+            <strong>progressive Phase 1 → Phase 4 exercise ramp</strong>, and{" "}
+            <strong>real Final Program Day</strong> (Months × 30 days — not a
+            7-day plan). The 7-day split simply repeats weekly while exercises,
+            reps, and load step up each phase. No user health data or private
+            photos are accessible here.
           </p>
         </div>
       </div>
@@ -157,8 +159,8 @@ on conflict (user_id, role) do nothing;`}
                 <th className="py-2.5 pr-4">Total Sets/Wk</th>
                 <th className="py-2.5 pr-4">Peak Day</th>
                 <th className="py-2.5 pr-4">Full Arc (Beg / Int / Adv)</th>
-                <th className="py-2.5 pr-4">Last Training Day</th>
-                <th className="py-2.5">Last Day (Day 7)</th>
+                <th className="py-2.5 pr-4">Weekly Peak Training Day</th>
+                <th className="py-2.5">Final Program Day (Int)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-slate-200">
@@ -210,13 +212,13 @@ on conflict (user_id, role) do nothing;`}
                     {r.lastTrainingDay.title}
                   </td>
                   <td className="py-3">
-                    {r.lastPlanDay.isRestDay ? (
-                      <span className="text-emerald-300">
-                        {r.lastPlanDay.title}
-                      </span>
-                    ) : (
-                      <span>{r.lastPlanDay.title}</span>
-                    )}
+                    <span className="font-mono font-bold text-emerald-300">
+                      Day {r.roadmap.finalDayByLevel.intermediate}
+                    </span>
+                    <span className="block text-[10px] text-slate-400">
+                      Month {r.roadmap.monthsByLevel.intermediate} end (Beg: Day{" "}
+                      {r.roadmap.finalDayByLevel.beginner})
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -235,13 +237,14 @@ on conflict (user_id, role) do nothing;`}
                   className="font-display text-base font-extrabold uppercase"
                   style={{ color: r.accentHex }}
                 >
-                  {r.characterName} — Last Training Day
+                  {r.characterName} — Peak Weekly Split &amp; Full Program
                 </h3>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-300">
                   <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  Day {r.lastTrainingDay.dayNumber} (
-                  {DAY_NAMES[r.lastTrainingDay.dayNumber - 1]}):{" "}
-                  <strong>{r.lastTrainingDay.title}</strong>
+                  Final active day of repeating weekly cycle:{" "}
+                  <strong>
+                    {DAY_NAMES[r.lastTrainingDay.dayNumber - 1]} ({r.lastTrainingDay.title})
+                  </strong>
                 </p>
               </div>
               <span className="font-mono text-[11px] text-slate-400">
@@ -285,19 +288,23 @@ on conflict (user_id, role) do nothing;`}
               ))}
             </ul>
 
-            <p className="mt-4 border-t border-white/10 pt-3 text-[11px] text-slate-400">
-              Final calendar day of weekly template (Day {r.lastPlanDay.dayNumber}):{" "}
+            <p className="mt-4 border-t border-white/10 pt-3 text-[11px] text-slate-300">
+              Final Program Day:{" "}
               <strong className="text-emerald-300">
-                {r.lastPlanDay.title}
+                Day {r.roadmap.finalDayByLevel.beginner} (Beginner) · Day{" "}
+                {r.roadmap.finalDayByLevel.intermediate} (Intermediate) · Day{" "}
+                {r.roadmap.finalDayByLevel.advanced} (Advanced)
               </strong>
-              {r.lastPlanDay.isRestDay ? " (Protected Rest)" : ""}
+              <span className="block text-[10px] text-slate-500">
+                Weekly split ends with a protected rest day ({r.lastPlanDay.title}) every week before repeating at the next phase level.
+              </span>
             </p>
 
             {/* Full Multi-Month Progression Arc */}
             <div className="mt-4 border-t border-white/10 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-purple-300">
-                  Full Multi-Month Roadmap · {r.roadmap.arcTitle}
+                  Progressive Complexity Ramp · {r.roadmap.arcTitle}
                 </p>
                 <span className="font-mono text-[10px] text-slate-400">
                   Beg {r.roadmap.monthsByLevel.beginner}m · Int{" "}
@@ -315,11 +322,19 @@ on conflict (user_id, role) do nothing;`}
                     key={p.phaseNumber}
                     className="border border-white/10 bg-[#050916]/80 p-2.5 text-[11px]"
                   >
-                    <p className="font-hud font-bold uppercase text-sky-300">
-                      Phase {p.phaseNumber} · Mo {p.startMonth}
-                      {p.endMonth > p.startMonth ? `–${p.endMonth}` : ""}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-hud font-bold uppercase text-sky-300">
+                        Phase {p.phaseNumber} · Mo {p.startMonth}
+                        {p.endMonth > p.startMonth ? `–${p.endMonth}` : ""}
+                      </p>
+                      <span className="font-mono text-[10px] text-amber-200">
+                        {p.complexityScore}/3.0
+                      </span>
+                    </div>
                     <p className="mt-0.5 font-semibold text-white">{p.title}</p>
+                    <p className="mt-1 text-[10px] text-emerald-200/90">
+                      Starts with: {p.sampleDay1Exercises.join(" · ")}
+                    </p>
                     <p className="mt-1 text-[10px] leading-snug text-slate-400">
                       Checkpoint: {p.checkpoint}
                     </p>
