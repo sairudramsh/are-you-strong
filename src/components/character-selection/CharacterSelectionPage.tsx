@@ -1,7 +1,14 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { CHARACTERS, type CharacterProfile, type CharacterSlug } from "@/lib/characters";
+import {
+  ALL_CHARACTERS,
+  CHARACTERS,
+  FEMALE_CHARACTERS,
+  getCharactersByLibrary,
+  type CharacterProfile,
+  type CharacterSlug,
+} from "@/lib/characters";
 import { saveCharacterChoiceAction } from "@/app/auth/actions";
 import {
   getLocalCharacterSelection,
@@ -53,10 +60,19 @@ function getServerSelectionSnapshot(): SavedCharacterSelection | null {
 export function CharacterSelectionPage({
   initialServerSlug = null,
   isAuthenticated = false,
+  initialLibrary = "male",
+  isFilteredByProfile = false,
 }: {
   initialServerSlug?: CharacterSlug | null;
   isAuthenticated?: boolean;
+  initialLibrary?: "male" | "female" | "all";
+  isFilteredByProfile?: boolean;
 }) {
+  const [guestLibrary, setGuestLibrary] = useState<"male" | "female" | "all">(
+    initialLibrary === "all" && !isAuthenticated ? "male" : initialLibrary,
+  );
+  const activeLibrary = isFilteredByProfile ? initialLibrary : guestLibrary;
+  const visibleCharacters = getCharactersByLibrary(activeLibrary);
   const [selected, setSelected] = useState<CharacterProfile | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<CharacterSlug | null>(null);
   const [serverRecord, setServerRecord] =
@@ -155,11 +171,53 @@ export function CharacterSelectionPage({
           <p className="mt-2.5 font-hud text-xs font-semibold uppercase tracking-[0.34em] text-slate-300/90 sm:text-sm">
             Choose the path you want to walk.
           </p>
+          {/* Gender-based filtering badge OR inclusive library toggle */}
+          {isFilteredByProfile ? (
+            <p className="mt-3 rounded-full border border-purple-400/40 bg-purple-500/15 px-4 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-purple-200">
+              {initialLibrary === "female"
+                ? `Female Character Library (${FEMALE_CHARACTERS.length})`
+                : `Male Character Library (${CHARACTERS.length})`}
+            </p>
+          ) : (
+            <div className="mt-4 inline-flex rounded-full border border-white/15 bg-[#050915] p-1">
+              {(
+                [
+                  { id: "male", label: `Male (${CHARACTERS.length})` },
+                  { id: "female", label: `Female (${FEMALE_CHARACTERS.length})` },
+                  { id: "all", label: `All (${ALL_CHARACTERS.length})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setGuestLibrary(opt.id);
+                    setSelected(null);
+                  }}
+                  className={
+                    activeLibrary === opt.id
+                      ? "rounded-full bg-purple-600/60 px-4 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-white"
+                      : "rounded-full px-4 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 hover:text-white"
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
         </header>
 
-        {/* DESKTOP (xl+): All 6 characters side by side in landscape */}
-        <div className="hidden grid-cols-6 gap-4 xl:grid">
-          {CHARACTERS.map((character) => (
+        {/* DESKTOP (xl+): Male 6-across OR Female 4x2 balanced rows */}
+        <div
+          className={
+            activeLibrary === "female"
+              ? "hidden grid-cols-4 gap-4 xl:grid"
+              : activeLibrary === "all"
+                ? "hidden grid-cols-5 gap-4 xl:grid"
+                : "hidden grid-cols-6 gap-4 xl:grid"
+          }
+        >
+          {visibleCharacters.map((character) => (
             <CharacterDisplayCard
               key={character.slug}
               character={character}
@@ -181,7 +239,7 @@ export function CharacterSelectionPage({
 
         {/* TABLET (md to xl): Smooth horizontal snap showcase */}
         <div className="hidden gap-4 overflow-x-auto pb-4 snap-x snap-mandatory md:flex xl:hidden">
-          {CHARACTERS.map((character) => (
+          {visibleCharacters.map((character) => (
             <div
               key={character.slug}
               className="w-[235px] shrink-0 snap-center"
@@ -208,7 +266,7 @@ export function CharacterSelectionPage({
         {/* MOBILE (<md): Swipeable carousel */}
         <div className="md:hidden">
           <CharacterCarousel
-            characters={CHARACTERS}
+            characters={visibleCharacters}
             selectedSlug={selected?.slug ?? null}
             confirmedSlug={confirmedSlug}
             onSelect={handleSelectCharacter}
@@ -234,7 +292,7 @@ export function CharacterSelectionPage({
       {/* Selected Character Detail Panel */}
       <CharacterDetailPanel
         character={selected}
-        allCharacters={CHARACTERS}
+        allCharacters={visibleCharacters}
         isConfirmed={selected !== null && confirmedSlug === selected.slug}
         isSubmitting={isSubmitting}
         onChoose={handleConfirmCharacter}

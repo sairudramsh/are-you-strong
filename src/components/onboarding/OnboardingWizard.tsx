@@ -130,6 +130,7 @@ interface OnboardingWizardProps {
   initialRecord: OnboardingRecord;
   character: CharacterProfile | null;
   isEditing: boolean;
+  hasCharacter?: boolean;
   awakeningCompleted: boolean;
 }
 
@@ -137,6 +138,7 @@ export function OnboardingWizard({
   initialRecord,
   character,
   isEditing,
+  hasCharacter = false,
   awakeningCompleted,
 }: OnboardingWizardProps) {
   const router = useRouter();
@@ -248,6 +250,7 @@ export function OnboardingWizard({
           height_cm: form.height_cm,
           weight_kg: form.weight_kg,
           gender: form.gender,
+          character_library_preference: form.character_library_preference,
         };
         break;
       case 2:
@@ -321,7 +324,15 @@ export function OnboardingWizard({
         setSavedNotice(`Step ${step} saved.`);
         setStep((prev) => prev + 1);
       } else {
-        router.push(isEditing || awakeningCompleted ? "/dashboard" : "/awakening");
+        // New user flow: Assessment -> Gender-filtered Character Selection -> Awakening -> Dashboard
+        const nextRoute = isEditing
+          ? "/dashboard"
+          : !hasCharacter
+            ? "/characters"
+            : awakeningCompleted
+              ? "/dashboard"
+              : "/awakening";
+        router.push(nextRoute);
         router.refresh();
       }
     } finally {
@@ -431,12 +442,44 @@ export function OnboardingWizard({
                     }
                     className={INPUT_CLASS}
                   >
-                    <option value="">Prefer not to say</option>
+                    <option value="">Prefer not to disclose</option>
                     <option value="male">Male</option>
                     <option value="female">Female</option>
+                    <option value="non_binary">Non-binary</option>
                     <option value="other">Other</option>
                   </select>
                 </div>
+                {form.gender !== "male" && form.gender !== "female" && (
+                  <div className="sm:col-span-2 border border-sky-400/25 bg-sky-500/5 p-3.5">
+                    <label
+                      htmlFor="ob-char-pref"
+                      className="block font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-sky-300"
+                    >
+                      Which character library would you like to explore?
+                    </label>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      Choose freely — we never infer gender from your name or email.
+                    </p>
+                    <select
+                      id="ob-char-pref"
+                      value={form.character_library_preference ?? "all"}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          character_library_preference: e.target.value as
+                            | "male"
+                            | "female"
+                            | "all",
+                        }))
+                      }
+                      className={INPUT_CLASS}
+                    >
+                      <option value="all">Explore Both Libraries (Male &amp; Female)</option>
+                      <option value="female">Female Characters (8)</option>
+                      <option value="male">Male Characters (6)</option>
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="ob-height" className="block font-hud text-xs font-bold uppercase tracking-[0.16em] text-slate-300">
                     Height (cm)

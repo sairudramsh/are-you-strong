@@ -1,5 +1,6 @@
 import type { CharacterSlug } from "../characters";
 import type { ExerciseCategory, MovementPattern } from "./exercises";
+import { FEMALE_WORKOUT_TEMPLATES } from "./female-templates";
 
 export interface TemplateSlot {
   preferredExerciseSlug: string;
@@ -471,11 +472,16 @@ export const CHARACTER_WORKOUT_TEMPLATES: readonly CharacterWorkoutTemplate[] = 
   },
 ] as const;
 
+export const ALL_WORKOUT_TEMPLATES: readonly CharacterWorkoutTemplate[] = [
+  ...CHARACTER_WORKOUT_TEMPLATES,
+  ...FEMALE_WORKOUT_TEMPLATES,
+];
+
 export function getTemplateForCharacter(
   characterSlug: CharacterSlug,
 ): CharacterWorkoutTemplate {
   return (
-    CHARACTER_WORKOUT_TEMPLATES.find(
+    ALL_WORKOUT_TEMPLATES.find(
       (t) => t.characterSlug === characterSlug,
     ) ?? CHARACTER_WORKOUT_TEMPLATES[0]!
   );

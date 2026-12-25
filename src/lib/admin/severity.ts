@@ -2,11 +2,12 @@ import { getCharacterBySlug } from "../characters";
 import { generateWorkoutPlan, type PlanPhaseNumber } from "../workouts/engine";
 import { getExerciseBySlug, type ExerciseDifficulty } from "../workouts/exercises";
 import { generateCharacterRoadmap } from "../workouts/roadmap";
-import { CHARACTER_WORKOUT_TEMPLATES } from "../workouts/templates";
+import { ALL_WORKOUT_TEMPLATES } from "../workouts/templates";
 
 export interface CharacterSeverityReport {
   characterSlug: string;
   characterName: string;
+  genderLibrary: "male" | "female";
   franchise: string;
   accentHex: string;
   programmeDifficulty: string;
@@ -78,7 +79,7 @@ const SCORE_MAP: Record<ExerciseDifficulty, number> = {
  * character template so site admins can audit balance and adjust difficulty safely.
  */
 export function buildCharacterSeverityReports(): CharacterSeverityReport[] {
-  return CHARACTER_WORKOUT_TEMPLATES.map((template) => {
+  return ALL_WORKOUT_TEMPLATES.map((template) => {
     const character = getCharacterBySlug(template.characterSlug);
     const difficultyCounts: Record<ExerciseDifficulty, number> = {
       beginner: 0,
@@ -159,6 +160,7 @@ export function buildCharacterSeverityReports(): CharacterSeverityReport[] {
     return {
       characterSlug: template.characterSlug,
       characterName: character?.name ?? template.characterSlug,
+      genderLibrary: character?.genderLibrary ?? "male",
       franchise: character?.franchise ?? "",
       accentHex: character?.accentHex ?? "#a855f7",
       programmeDifficulty: character?.programmeDifficulty ?? "Intermediate",

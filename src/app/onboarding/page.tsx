@@ -43,7 +43,7 @@ export default async function OnboardingPage({
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("onboarding_completed, awakening_completed")
+      .select("onboarding_completed, awakening_completed, character_library_preference")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -112,6 +112,9 @@ export default async function OnboardingPage({
       ? Number(assessment.weight_kg)
       : EMPTY_ONBOARDING_RECORD.weight_kg,
     gender: assessment?.gender ?? EMPTY_ONBOARDING_RECORD.gender,
+    character_library_preference:
+      (profile?.character_library_preference as OnboardingRecord["character_library_preference"]) ??
+      null,
     experience_level:
       (assessment?.experience_level as OnboardingRecord["experience_level"]) ??
       EMPTY_ONBOARDING_RECORD.experience_level,
@@ -189,6 +192,7 @@ export default async function OnboardingPage({
       initialRecord={initialRecord}
       character={character}
       isEditing={isEditing}
+      hasCharacter={Boolean(character)}
       awakeningCompleted={Boolean(profile?.awakening_completed)}
     />
   );

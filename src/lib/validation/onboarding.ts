@@ -137,6 +137,10 @@ export const step1BodySchema = z.object({
     .min(25, "Weight must be between 25 and 350 kg.")
     .max(350, "Weight must be between 25 and 350 kg."),
   gender: z.string().trim().max(32).optional().nullable(),
+  character_library_preference: z
+    .enum(["male", "female", "all"])
+    .optional()
+    .nullable(),
 });
 
 export const step2ExperienceSchema = z.object({
@@ -240,6 +244,7 @@ export interface OnboardingRecord {
   height_cm: number | null;
   weight_kg: number | null;
   gender: string | null;
+  character_library_preference: "male" | "female" | "all" | null;
   experience_level: (typeof EXPERIENCE_LEVELS)[number] | null;
   health_data_consent: boolean;
   health_screening: HealthScreeningAnswers;
@@ -275,6 +280,7 @@ export const EMPTY_ONBOARDING_RECORD: OnboardingRecord = {
   height_cm: null,
   weight_kg: null,
   gender: null,
+  character_library_preference: null,
   experience_level: null,
   health_data_consent: false,
   health_screening: {

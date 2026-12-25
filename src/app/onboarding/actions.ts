@@ -86,6 +86,17 @@ export async function saveOnboardingStepAction(
         weight_kg: parsed.data.weight_kg,
         gender: parsed.data.gender || null,
       };
+      // Store explicit character library preference safely on profiles
+      const derivedPref: "male" | "female" | "all" =
+        parsed.data.gender === "male"
+          ? "male"
+          : parsed.data.gender === "female"
+            ? "female"
+            : parsed.data.character_library_preference ?? "all";
+      await supabase
+        .from("profiles")
+        .update({ character_library_preference: derivedPref })
+        .eq("id", user.id);
       break;
     }
     case 2: {

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildCharacterSeverityReports } from "./severity";
 
 describe("admin character severity reports", () => {
-  it("generates complete severity metrics and last-day breakdowns for all 6 characters", () => {
+  it("generates complete severity metrics and last-day breakdowns for all 14 characters", () => {
     const reports = buildCharacterSeverityReports();
-    expect(reports).toHaveLength(6);
+    expect(reports).toHaveLength(14);
+    expect(reports.filter((r) => r.genderLibrary === "male")).toHaveLength(6);
+    expect(reports.filter((r) => r.genderLibrary === "female")).toHaveLength(8);
 
     for (const r of reports) {
       expect(r.trainingDaysCount + r.restDaysCount).toBe(7);

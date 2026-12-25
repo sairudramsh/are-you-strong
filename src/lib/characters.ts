@@ -1,10 +1,22 @@
+import { FEMALE_CHARACTERS } from "./female-characters";
+
+export type CharacterGenderLibrary = "male" | "female";
+
 export type CharacterSlug =
   | "sung-jin-woo"
   | "baki-hanma"
   | "toji-fushiguro"
   | "saitama"
   | "roronoa-zoro"
-  | "izuku-midoriya";
+  | "izuku-midoriya"
+  | "mikasa-ackerman"
+  | "maki-zenin"
+  | "nobara-kugisaki"
+  | "erza-scarlet"
+  | "android-18"
+  | "yor-forger"
+  | "tsunade"
+  | "rukia-kuchiki";
 
 export type CharacterDifficulty = "Beginner friendly" | "Intermediate" | "Hard";
 export type ProgrammeDifficulty = "Beginner" | "Intermediate" | "Advanced";
@@ -30,6 +42,8 @@ export interface ProfileAttribute {
 
 export interface CharacterProfile {
   slug: CharacterSlug;
+  /** Optional on existing male entries (defaults to "male"). */
+  genderLibrary?: CharacterGenderLibrary;
   codeName: string;
   name: string;
   franchise: string;
@@ -397,8 +411,23 @@ export const CHARACTERS: readonly CharacterProfile[] = [
   },
 ] as const;
 
+export { FEMALE_CHARACTERS };
+
+export const ALL_CHARACTERS: readonly CharacterProfile[] = [
+  ...CHARACTERS,
+  ...FEMALE_CHARACTERS,
+];
+
+export function getCharactersByLibrary(
+  library: "male" | "female" | "all",
+): readonly CharacterProfile[] {
+  if (library === "female") return FEMALE_CHARACTERS;
+  if (library === "all") return ALL_CHARACTERS;
+  return CHARACTERS;
+}
+
 export function getCharacterBySlug(slug: string): CharacterProfile | undefined {
-  return CHARACTERS.find((character) => character.slug === slug);
+  return ALL_CHARACTERS.find((character) => character.slug === slug);
 }
 
 export const DIFFICULTY_STYLES: Record<CharacterDifficulty, string> = {

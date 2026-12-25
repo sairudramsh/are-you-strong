@@ -394,7 +394,7 @@ export function AdminConsole({
           {/* Severity Comparison Table */}
           <HoloPanel className="overflow-hidden p-6">
             <h2 className="font-display text-sm font-bold uppercase tracking-[0.1em] text-white">
-              Severity Comparison Across All 6 Characters
+              Severity Comparison Across All {reports.length} Characters (Male &amp; Female)
             </h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -420,7 +420,18 @@ export function AdminConsole({
                         >
                           {r.characterName}
                         </span>
-                        <p className="text-[10px] text-slate-500">{r.franchise}</p>
+                        <p className="text-[10px] text-slate-500">
+                          <span
+                            className={
+                              r.genderLibrary === "female"
+                                ? "mr-1 text-pink-300"
+                                : "mr-1 text-sky-300"
+                            }
+                          >
+                            [{r.genderLibrary === "female" ? "F" : "M"}]
+                          </span>
+                          {r.franchise}
+                        </p>
                       </td>
                       <td className="py-3 pr-4">{r.programmeDifficulty}</td>
                       <td className="py-3 pr-4">

@@ -1,5 +1,6 @@
 import type { CharacterSlug } from "../characters";
 import type { ExerciseDifficulty } from "./exercises";
+import { FEMALE_ROADMAP_BLUEPRINTS } from "./female-roadmaps";
 
 export type BodyTendency = "hard_gainer" | "easy_gainer" | "fluctuating" | null;
 
@@ -470,11 +471,16 @@ export const CHARACTER_ROADMAP_BLUEPRINTS: readonly CharacterRoadmapBlueprint[] 
   },
 ] as const;
 
+export const ALL_ROADMAP_BLUEPRINTS: readonly CharacterRoadmapBlueprint[] = [
+  ...CHARACTER_ROADMAP_BLUEPRINTS,
+  ...FEMALE_ROADMAP_BLUEPRINTS,
+];
+
 export function getRoadmapBlueprint(
   characterSlug: CharacterSlug,
 ): CharacterRoadmapBlueprint {
   return (
-    CHARACTER_ROADMAP_BLUEPRINTS.find((b) => b.characterSlug === characterSlug) ??
+    ALL_ROADMAP_BLUEPRINTS.find((b) => b.characterSlug === characterSlug) ??
     CHARACTER_ROADMAP_BLUEPRINTS[0]!
   );
 }

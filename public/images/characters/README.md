@@ -1,17 +1,26 @@
-# Character Artwork Slots
+# Character Artwork Assets
 
-Currently, ARE YOU STRONG? renders **6 distinct, 100% original full-body SVG silhouette illustrations** via `src/components/character-selection/CharacterArtwork.tsx` so no copyrighted character likenesses are bundled.
+## Male Library (6 transparent PNGs supplied)
+- `sung-jin-woo.png`
+- `baki-hanma.png`
+- `toji-fushiguro.png`
+- `saitama.png`
+- `roronoa-zoro.png`
+- `izuku-midoriya.png`
 
-## Replacing With Supplied or Licensed Art
+## Female Library (8 characters)
+Until supplied or licensed transparent PNG artwork is added, each female character renders a unique color-coded holographic archetype emblem.
 
-1. Add full-body portrait images (recommended: **2:3 portrait**, PNG/WebP with transparent background or pitch-black `#04060d` background, min `800×1200`) into this folder:
-   - `sung-jin-woo.png` (Purple accent `#a855f7`)
-   - `baki-hanma.png` (Red accent `#f43f5e`)
-   - `toji-fushiguro.png` (Violet/Blue accent `#6366f1`)
-   - `saitama.png` (Golden Yellow accent `#facc15`)
-   - `roronoa-zoro.png` (Emerald Green accent `#10b981`)
-   - `izuku-midoriya.png` (Cyan Blue accent `#06b6d4`)
-2. Set `imagePath: "/images/characters/<slug>.png"` in `src/lib/characters.ts` (or in the Supabase `characters.image_path` column once Phase 2 ships).
-3. `CharacterArtwork.tsx` automatically renders your supplied image and gracefully falls back to the original SVG silhouette if the file fails to load.
+To add artwork for any female character, either:
+1. Upload a PNG/URL in `/admin` → **Characters** (sets `image_path` in Supabase), or
+2. Place transparent full-body PNGs here matching:
+   - `mikasa-ackerman.png`
+   - `maki-zenin.png`
+   - `nobara-kugisaki.png`
+   - `erza-scarlet.png`
+   - `android-18.png`
+   - `yor-forger.png`
+   - `tsunade.png`
+   - `rukia-kuchiki.png`
 
-> **Important:** Verify you have appropriate rights or licenses before publishing third-party character artwork or likenesses publicly.
+Verify image rights/licenses before launching publicly or commercially.

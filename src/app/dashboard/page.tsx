@@ -349,6 +349,12 @@ export default async function DashboardPage() {
               View Meal Plan
             </Link>
             <Link
+              href="/dashboard/health"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-rose-400/60 bg-rose-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-rose-100 transition hover:bg-rose-500/25"
+            >
+              Health &amp; Recovery
+            </Link>
+            <Link
               href="/onboarding?edit=1"
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-400/50 bg-sky-500/10 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-200 transition hover:border-sky-300"
             >
