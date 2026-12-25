@@ -365,14 +365,37 @@ export default async function DashboardPage() {
         </div>
       </HoloPanel>
 
+      {/* Quick Navigation Hub */}
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {[
+          { href: "/dashboard/quests", label: "Daily Quest" },
+          { href: "/dashboard/workouts", label: "Workouts" },
+          { href: "/dashboard/nutrition", label: "Nutrition" },
+          { href: "/dashboard/progress", label: "Progress" },
+          { href: "/dashboard/history", label: "History" },
+          { href: "/dashboard/achievements", label: "Achievements" },
+          { href: "/dashboard/profile", label: "Profile" },
+          { href: "/dashboard/settings", label: "Settings" },
+          { href: "/admin", label: "Admin Inspector" },
+        ].map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="border border-white/12 bg-[#060b18]/80 px-4 py-3 text-center font-hud text-xs font-bold uppercase tracking-[0.16em] text-slate-200 transition hover:border-purple-400/65 hover:text-white"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+
       <div className="flex items-start gap-3 border border-sky-400/20 bg-sky-500/5 px-5 py-4 text-xs leading-relaxed text-slate-300">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
         <p>
-          <strong className="text-sky-200">Phase 4 Active:</strong>{" "}
-          Deterministic workout engine (40 seeded exercises, 6 distinct
-          character templates, equipment &amp; limitation substitution, gentle
-          activity safety mode, and workout logging) is live. Next up:{" "}
-          <strong>Phase 5 (Daily Quests, Deadlines, XP &amp; Streaks)</strong>.
+          <strong className="text-sky-200">Phase 7 Active:</strong> Real-data
+          charts, private progress photos, history, achievements, profile,
+          CSV/JSON export, settings, account deletion, and server-protected{" "}
+          <strong>/admin</strong> character exercise severity &amp; last-day
+          inspector are live.
         </p>
       </div>
     </div>
