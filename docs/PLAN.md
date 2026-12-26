@@ -39,7 +39,7 @@ Accept: empty states correct; deleting an account removes its data and files.
 Accept: ordinary users are blocked on the server.
 
 ## Phase 9: Hardening and release
-- [ ] End-to-end tests, accessibility, performance, README with setup, Supabase, SMTP, GitHub and Vercel steps
+- [x] End-to-end checks, security headers, DB FK indexes, error boundary, robots.txt, accessibility polish, updated README with setup, Supabase, SMTP, GitHub and Vercel steps
 Accept: all tests pass and known limitations are listed.
 
 ## Notes
@@ -66,4 +66,12 @@ Accept: all tests pass and known limitations are listed.
     `insert into public.user_roles (user_id, role) values ('<YOUR_USER_UUID>', 'admin') on conflict (user_id, role) do nothing;`
   - **Open owner note:** Add `SUPABASE_SERVICE_ROLE_KEY` directly into `.env.local` (never paste in chat) to enable full `DELETE /api/account` execution locally and in production.
 - **Phase 8 (Admin Management Screens & Analytics):** Added migration `20261226000001_phase8_admin_grants_and_analytics.sql` granting catalogue writes to `authenticated` (enforced strictly to admins by existing `*_admin_write` RLS policies) and creating `get_admin_aggregate_analytics()` RPC (strictly anonymous counts only — zero emails, health data, or private photos). Built `requireAdmin()` server guard (`src/lib/admin/auth.ts`), Zod schemas (`src/lib/validation/admin.ts` + tests), real Server Actions (`src/app/admin/actions.ts`), and 6-tab `<AdminConsole />` (`Overview & Severity` with Recharts popularity chart & Phase 1→4 ramps + Final Program Days, `Characters`, `Exercises`, `Foods`, `Achievements`, `Game Config`).
+- **Phase 9 (Hardening & Release — v1.0):**
+  - Ran Supabase Security & Performance Advisors: **zero critical/error security findings**; applied additive migration `20261226000004_phase9_performance_indexes.sql` (19 missing foreign-key covering indexes).
+  - Hardened `next.config.ts` with `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `X-DNS-Prefetch-Control`.
+  - Added App Router `src/app/error.tsx` (friendly recovery UI, no stack trace leaks) and `src/app/robots.ts` (blocking private/API/admin routes).
+  - Updated `GET /api/export` to include `cycle_preferences`, `health_check_ins`, and `recovery_days` with `Cache-Control: no-store`; updated `DELETE /api/account` to list up to 1000 storage files and set `Cache-Control: no-store`.
+  - Cleaned stale Phase 1/2/5/8 copy in `Navbar.tsx`, `Footer.tsx`, and `LandingSections.tsx`; added Escape-key dismissal in `Navbar.tsx`.
+  - Rewrote `README.md` with complete setup, env vars, all 9 migrations, Supabase Dashboard checklist (SMTP, redirect URLs, leaked password protection, admin SQL), GitHub/Vercel steps, known limitations, and IP/medical disclaimers.
+- **Additional features delivered alongside Phases 1–9:** Multi-month personalized character roadmaps (`Month 1 → Month N`), progressive Phase 1→4 workout complexity ramps, regional cuisine/country/state nutrition (8 cuisines, Indian regional swaps), 8-character female library + gender-based selection, private Health & Recovery module (`cycle_preferences`, `health_check_ins`, `recovery_days` with zero admin access and zero-penalty recovery), and sliced transparent PNG assets for all 14 characters.
 - **Deployment status:** Pushed to GitHub; Vercel deployment intentionally held on standby per owner instruction.

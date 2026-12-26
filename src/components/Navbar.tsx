@@ -25,9 +25,19 @@ export function Navbar() {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setNotifOpen(false);
+        setMobileOpen(false);
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   return (
@@ -97,9 +107,9 @@ export function Navbar() {
                   </button>
                 </div>
                 <p className="mt-3 leading-relaxed text-slate-300">
-                  Signed-in players can view verified XP, rank, and active
-                  character status in the dashboard. Daily quest alerts arrive
-                  in Phase 5.
+                  Signed-in players can view verified daily quests, XP, rank,
+                  Health &amp; Recovery check-ins, and nutrition targets inside
+                  the dashboard.
                 </p>
               </div>
             )}

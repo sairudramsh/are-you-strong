@@ -27,6 +27,9 @@ export async function GET(request: NextRequest) {
     { data: streaks },
     { data: penalties },
     { data: achievements },
+    { data: cyclePreferences },
+    { data: healthCheckIns },
+    { data: recoveryDays },
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id),
     supabase.from("user_preferences").select("*").eq("user_id", user.id),
@@ -40,6 +43,9 @@ export async function GET(request: NextRequest) {
     supabase.from("user_streaks").select("*").eq("user_id", user.id),
     supabase.from("penalties").select("*").eq("user_id", user.id),
     supabase.from("user_achievements").select("*").eq("user_id", user.id),
+    supabase.from("cycle_preferences").select("*").eq("user_id", user.id),
+    supabase.from("health_check_ins").select("*").eq("user_id", user.id),
+    supabase.from("recovery_days").select("*").eq("user_id", user.id),
   ]);
 
   const exportedAt = new Date().toISOString();
@@ -59,6 +65,9 @@ export async function GET(request: NextRequest) {
       buildExportCsvSection("user_streaks", (streaks ?? []) as Record<string, unknown>[]),
       buildExportCsvSection("penalties", (penalties ?? []) as Record<string, unknown>[]),
       buildExportCsvSection("user_achievements", (achievements ?? []) as Record<string, unknown>[]),
+      buildExportCsvSection("cycle_preferences", (cyclePreferences ?? []) as Record<string, unknown>[]),
+      buildExportCsvSection("health_check_ins", (healthCheckIns ?? []) as Record<string, unknown>[]),
+      buildExportCsvSection("recovery_days", (recoveryDays ?? []) as Record<string, unknown>[]),
     ].join("\n");
 
     return new NextResponse(csv, {
@@ -66,6 +75,7 @@ export async function GET(request: NextRequest) {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": 'attachment; filename="ays-data-export.csv"',
+        "Cache-Control": "no-store",
       },
     });
   }
@@ -89,6 +99,9 @@ export async function GET(request: NextRequest) {
           user_streaks: streaks ?? [],
           penalties: penalties ?? [],
           user_achievements: achievements ?? [],
+          cycle_preferences: cyclePreferences ?? [],
+          health_check_ins: healthCheckIns ?? [],
+          recovery_days: recoveryDays ?? [],
         },
       },
       null,
@@ -99,6 +112,7 @@ export async function GET(request: NextRequest) {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": 'attachment; filename="ays-data-export.json"',
+        "Cache-Control": "no-store",
       },
     },
   );

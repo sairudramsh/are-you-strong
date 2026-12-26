@@ -74,14 +74,14 @@ export function Footer() {
             ARE YOU STRONG? (AYS) is an independent fitness web app and is not
             affiliated with, endorsed by, or sponsored by any anime studio,
             publisher, or copyright holder. Character names are used as thematic
-            training inspirations only; all emblems are original artwork. AYS is
-            designed for adults 18+ and provides educational fitness guidance,
-            not medical advice.
+            training inspirations only; verify artwork licensing before public
+            or commercial launch. AYS is designed for adults 18+ and provides
+            educational fitness guidance, not medical advice.
           </p>
         </div>
 
         <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} ARE YOU STRONG? (AYS). Phase 8 Build.</p>
+          <p>© {new Date().getFullYear()} ARE YOU STRONG? (AYS). v1.0 Release.</p>
           <p className="font-hud uppercase tracking-[0.18em]">
             Tagline: Prove Yourself
           </p>

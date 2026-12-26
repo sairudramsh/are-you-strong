@@ -42,7 +42,7 @@ export async function DELETE(request: NextRequest) {
   // 1. Delete user's private progress photos from storage
   const { data: files } = await admin.storage
     .from("progress-photos")
-    .list(user.id);
+    .list(user.id, { limit: 1000 });
   if (files && files.length > 0) {
     await admin.storage
       .from("progress-photos")
@@ -56,5 +56,5 @@ export async function DELETE(request: NextRequest) {
   }
 
   await supabase.auth.signOut();
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

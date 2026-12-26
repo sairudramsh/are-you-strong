@@ -562,8 +562,9 @@ export function LandingContent() {
               Your Story Is Waiting. Start Now.
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
-              Explore the six training archetypes now. Account registration,
-              Supabase authentication, and saved progression unlock in Phase 2.
+              Complete your safety-first assessment, unlock the male or female
+              character library tailored to your profile, and track workouts,
+              daily quests, recovery, and nutrition with real progress data.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Link
