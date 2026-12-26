@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function AwakeningPage({
   searchParams,
 }: {
-  searchParams: Promise<{ replay?: string }>;
+  searchParams: Promise<{ replay?: string; character?: string }>;
 }) {
   const supabase = await createClient();
   const {
@@ -47,8 +47,14 @@ export default async function AwakeningPage({
   const joined = Array.isArray(activeCharRow?.characters)
     ? activeCharRow.characters[0]
     : activeCharRow?.characters;
+  const previewCharacter =
+    replay && params.character
+      ? getCharacterBySlug(params.character)
+      : undefined;
   const character =
-    (joined?.slug ? getCharacterBySlug(joined.slug) : undefined) ?? CHARACTERS[0]!;
+    previewCharacter ??
+    (joined?.slug ? getCharacterBySlug(joined.slug) : undefined) ??
+    CHARACTERS[0]!;
 
   return (
     <AwakeningSequence
