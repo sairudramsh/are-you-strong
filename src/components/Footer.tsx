@@ -1,8 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 
 export function Footer() {
+  const pathname = usePathname();
+  if (pathname === "/") return null;
+
   return (
     <footer className="mt-20 border-t border-sky-400/15 bg-[#03060d]/95">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

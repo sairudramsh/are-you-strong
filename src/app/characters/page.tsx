@@ -13,64 +13,62 @@ export const metadata: Metadata = {
 };
 
 export default async function CharactersPage() {
-  let isAuthenticated = false;
-  let initialServerSlug: CharacterSlug | null = null;
-  let resolvedLibrary: "male" | "female" | "all" = "all";
-  let isFilteredByProfile = false;
-
-  if (getPublicEnvStatus().supabaseConfigured) {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (user) {
-      isAuthenticated = true;
-      const [{ data: profile }, { data: assessment }, { data: activeRow }] =
-        await Promise.all([
-          supabase
-            .from("profiles")
-            .select("onboarding_completed, character_library_preference")
-            .eq("id", user.id)
-            .maybeSingle(),
-          supabase
-            .from("fitness_assessments")
-            .select("gender")
-            .eq("user_id", user.id)
-            .eq("is_current", true)
-            .maybeSingle(),
-          supabase
-            .from("user_characters")
-            .select("characters(slug)")
-            .eq("user_id", user.id)
-            .eq("is_active", true)
-            .maybeSingle(),
-        ]);
-
-      const joined = Array.isArray(activeRow?.characters)
-        ? activeRow.characters[0]
-        : activeRow?.characters;
-      const found = joined?.slug ? getCharacterBySlug(joined.slug) : undefined;
-      initialServerSlug = found?.slug ?? null;
-
-      // Enforce: new users complete personal fitness assessment BEFORE character selection.
-      // Existing users who already have an active character are never locked out.
-      if (!profile?.onboarding_completed && !initialServerSlug) {
-        redirect("/onboarding?from=characters");
-      }
-
-      resolvedLibrary = resolveCharacterLibrary(
-        assessment?.gender,
-        profile?.character_library_preference,
-      );
-      isFilteredByProfile =
-        assessment?.gender === "male" || assessment?.gender === "female";
-    }
+  if (!getPublicEnvStatus().supabaseConfigured) {
+    redirect("/login?next=/characters");
   }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login?next=/characters");
+  }
+
+  const [{ data: profile }, { data: assessment }, { data: activeRow }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("onboarding_completed, character_library_preference")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("fitness_assessments")
+        .select("gender")
+        .eq("user_id", user.id)
+        .eq("is_current", true)
+        .maybeSingle(),
+      supabase
+        .from("user_characters")
+        .select("characters(slug)")
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .maybeSingle(),
+    ]);
+
+  const joined = Array.isArray(activeRow?.characters)
+    ? activeRow.characters[0]
+    : activeRow?.characters;
+  const found = joined?.slug ? getCharacterBySlug(joined.slug) : undefined;
+  const initialServerSlug: CharacterSlug | null = found?.slug ?? null;
+
+  // Enforce: new users complete personal fitness assessment BEFORE character selection.
+  // Existing users who already have an active character are never locked out.
+  if (!profile?.onboarding_completed && !initialServerSlug) {
+    redirect("/onboarding?from=characters");
+  }
+
+  const resolvedLibrary = resolveCharacterLibrary(
+    assessment?.gender,
+    profile?.character_library_preference,
+  );
+  const isFilteredByProfile =
+    assessment?.gender === "male" || assessment?.gender === "female";
 
   return (
     <CharacterSelectionPage
-      isAuthenticated={isAuthenticated}
+      isAuthenticated={true}
       initialServerSlug={initialServerSlug}
       initialLibrary={resolvedLibrary}
       isFilteredByProfile={isFilteredByProfile}

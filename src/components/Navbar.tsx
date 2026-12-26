@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/characters", label: "Characters" },
-  { href: "/#how-it-works", label: "Training" },
-  { href: "/#features", label: "Features" },
+  { href: "/dashboard/workouts", label: "Training" },
+  { href: "/about#principles", label: "Features" },
   { href: "/about", label: "About" },
 ] as const;
 
@@ -61,10 +61,10 @@ export function Navbar() {
             const active =
               link.href === "/"
                 ? pathname === "/"
-                : !link.href.startsWith("/#") && pathname === link.href;
+                : !link.href.includes("#") && pathname === link.href;
             return (
               <Link
-                key={link.href}
+                key={link.label}
                 href={link.href}
                 className={cn(
                   "rounded-full px-4 py-2 font-hud text-[13px] font-bold uppercase tracking-[0.16em] transition",
@@ -156,10 +156,10 @@ export function Navbar() {
               const active =
                 link.href === "/"
                   ? pathname === "/"
-                  : !link.href.startsWith("/#") && pathname === link.href;
+                  : !link.href.includes("#") && pathname === link.href;
               return (
                 <Link
-                  key={link.href}
+                  key={link.label}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
