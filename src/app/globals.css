@@ -396,9 +396,231 @@ body {
   .animate-ays-pulse-ring,
   .animate-ays-particle,
   .animate-ays-wobble,
-  .animate-ays-wobble-urgent {
+  .animate-ays-wobble-urgent,
+  .animate-theme-drift,
+  .animate-theme-snow,
+  .animate-theme-rain,
+  .animate-theme-pulse-slow {
     animation: none !important;
   }
+}
+
+/* =====================================================================
+   14 UNIQUE CHARACTER DASHBOARD ATMOSPHERES & SURFACE PATTERNS
+   ===================================================================== */
+@keyframes ays-theme-drift {
+  0% {
+    transform: translate3d(0, 12px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(18px, -95px, 0) rotate(35deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ays-theme-snow {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(-24px, 120vh, 0) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ays-theme-rain {
+  0% {
+    transform: translate3d(0, -30px, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate3d(-40px, 120vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ays-theme-pulse-slow {
+  0%,
+  100% {
+    opacity: 0.32;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.animate-theme-drift {
+  animation: ays-theme-drift linear infinite;
+}
+
+.animate-theme-snow {
+  animation: ays-theme-snow linear infinite;
+}
+
+.animate-theme-rain {
+  animation: ays-theme-rain linear infinite;
+}
+
+.animate-theme-pulse-slow {
+  animation: ays-theme-pulse-slow 4.8s ease-in-out infinite;
+}
+
+.theme-pattern-monarch {
+  background-image:
+    linear-gradient(rgba(168, 85, 247, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 85, 247, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.theme-pattern-arena {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(239, 68, 68, 0.055) 0px,
+    rgba(239, 68, 68, 0.055) 2px,
+    transparent 2px,
+    transparent 22px
+  );
+}
+
+.theme-pattern-urban {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.theme-pattern-kinetic {
+  background-image: repeating-radial-gradient(
+    circle at 18% 25%,
+    rgba(250, 204, 21, 0.05) 0px,
+    rgba(250, 204, 21, 0.05) 1px,
+    transparent 1px,
+    transparent 44px
+  );
+}
+
+.theme-pattern-blades {
+  background-image: repeating-linear-gradient(
+    -32deg,
+    rgba(16, 185, 129, 0.06) 0px,
+    rgba(16, 185, 129, 0.06) 1px,
+    transparent 1px,
+    transparent 40px
+  );
+}
+
+.theme-pattern-lightning {
+  background-image:
+    linear-gradient(120deg, rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(60deg, rgba(52, 211, 153, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.theme-pattern-tactical {
+  background-image:
+    linear-gradient(rgba(168, 85, 247, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(203, 213, 225, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.theme-pattern-cobalt {
+  background-image: repeating-linear-gradient(
+    35deg,
+    rgba(59, 130, 246, 0.06) 0px,
+    rgba(59, 130, 246, 0.06) 1px,
+    transparent 1px,
+    transparent 30px
+  );
+}
+
+.theme-pattern-rose {
+  background-image: radial-gradient(rgba(244, 114, 182, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.theme-pattern-armor {
+  background-image:
+    linear-gradient(rgba(251, 146, 60, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(239, 68, 68, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.theme-pattern-telemetry {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+    linear-gradient(rgba(226, 232, 240, 0.025) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px, 16px 16px;
+}
+
+.theme-pattern-assassin {
+  background-image: repeating-linear-gradient(
+    -60deg,
+    rgba(225, 29, 72, 0.05) 0px,
+    rgba(225, 29, 72, 0.05) 1px,
+    transparent 1px,
+    transparent 36px
+  );
+}
+
+.theme-pattern-chakra {
+  background-image:
+    linear-gradient(45deg, rgba(234, 179, 8, 0.045) 1px, transparent 1px),
+    linear-gradient(-45deg, rgba(16, 185, 129, 0.045) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
+.theme-pattern-ice {
+  background-image:
+    linear-gradient(30deg, rgba(125, 211, 252, 0.06) 1px, transparent 1px),
+    linear-gradient(150deg, rgba(224, 242, 254, 0.05) 1px, transparent 1px);
+  background-size: 52px 52px;
+}
+
+.theme-panel-chamfered {
+  clip-path: polygon(
+    14px 0%,
+    calc(100% - 14px) 0%,
+    100% 14px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0% calc(100% - 14px),
+    0% 14px
+  );
+}
+
+.theme-panel-armor {
+  clip-path: polygon(
+    10px 0%,
+    calc(100% - 10px) 0%,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0% calc(100% - 10px),
+    0% 10px
+  );
 }
 
 /* Crisp focus rings for keyboard accessibility */

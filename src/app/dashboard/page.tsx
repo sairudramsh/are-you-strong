@@ -1,31 +1,58 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Circle,
-  Flame,
-  LogOut,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Swords,
-} from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { signOutAction } from "@/app/auth/actions";
-import { getCharacterBySlug } from "@/lib/characters";
+import { ALL_CHARACTERS, CHARACTERS, getCharacterBySlug } from "@/lib/characters";
 import { calculateLevelProgress } from "@/lib/game-rules";
-import { HoloPanel } from "@/components/HoloPanel";
-import { CharacterArtwork } from "@/components/character-selection/CharacterArtwork";
-import { cn } from "@/lib/utils";
+import { getCurrentQuestClock } from "@/lib/quests/rules";
+import { generateWorkoutPlan } from "@/lib/workouts/engine";
+import { generateNutritionPlan } from "@/lib/nutrition/engine";
+import type { DietType } from "@/lib/nutrition/foods";
+import { CUISINE_STYLES, type CuisineStyle } from "@/lib/nutrition/regional";
+import { resolveCharacterLibrary } from "@/lib/health/recovery";
+import {
+  ALL_DASHBOARD_THEMES,
+  getCharacterDashboardTheme,
+} from "@/lib/themes/character-themes";
+import {
+  ThemedDashboardView,
+  type DashboardAchievementItem,
+  type DashboardWeeklyPoint,
+  type DashboardWeeklyScheduleDay,
+} from "@/components/dashboard/ThemedDashboardView";
 
 export const metadata: Metadata = {
   title: "Player Dashboard",
-  description: "Your authenticated ARE YOU STRONG? (AYS) player hub.",
+  description:
+    "Your character-themed ARE YOU STRONG? (AYS) fitness command center backed by real Supabase data.",
 };
 
-export default async function DashboardPage() {
+const SHORT_DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const PLAN_DAY_NAMES: Record<number, { label: string; short: string }> = {
+  1: { label: "Monday", short: "Mon" },
+  2: { label: "Tuesday", short: "Tue" },
+  3: { label: "Wednesday", short: "Wed" },
+  4: { label: "Thursday", short: "Thu" },
+  5: { label: "Friday", short: "Fri" },
+  6: { label: "Saturday", short: "Sat" },
+  7: { label: "Sunday", short: "Sun" },
+};
+
+function getRecentDateStrings(todayDateStr: string, count: number): string[] {
+  const base = new Date(`${todayDateStr}T12:00:00Z`);
+  const result: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(base);
+    d.setUTCDate(base.getUTCDate() - i);
+    result.push(d.toISOString().slice(0, 10));
+  }
+  return result;
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ theme?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -42,17 +69,38 @@ export default async function DashboardPage() {
         : null,
   });
 
+  const params = await searchParams;
+
   const [
     { data: profile },
+    { data: roleRow },
+    { data: prefs },
     { data: streakRow },
     { data: xpRows },
     { data: activeCharRow },
     { data: assessment },
+    { data: completedQuestsRows },
+    { data: allAchievements },
+    { data: earnedAchievements },
+    { data: cyclePrefsRow },
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("username, display_name, onboarding_completed, awakening_completed")
+      .select(
+        "username, display_name, onboarding_completed, awakening_completed, character_library_preference",
+      )
       .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .maybeSingle(),
+    supabase
+      .from("user_preferences")
+      .select("timezone")
+      .eq("user_id", user.id)
       .maybeSingle(),
     supabase
       .from("user_streaks")
@@ -62,16 +110,75 @@ export default async function DashboardPage() {
     supabase.from("xp_transactions").select("amount").eq("user_id", user.id),
     supabase
       .from("user_characters")
-      .select("selected_at, characters(slug, name, franchise, accent_hex)")
+      .select("selected_at, characters(slug)")
       .eq("user_id", user.id)
       .eq("is_active", true)
       .maybeSingle(),
     supabase
       .from("fitness_assessments")
-      .select("medical_clearance_required, medical_clearance_confirmed, primary_goal, experience_level")
+      .select("*")
       .eq("user_id", user.id)
       .eq("is_current", true)
       .maybeSingle(),
+    supabase
+      .from("daily_quests")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("status", "completed"),
+    supabase
+      .from("achievements")
+      .select("id, title, description, xp_bonus")
+      .order("xp_bonus", { ascending: true }),
+    supabase
+      .from("user_achievements")
+      .select("achievement_id, earned_at")
+      .eq("user_id", user.id),
+    supabase
+      .from("cycle_preferences")
+      .select("tracking_enabled")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+
+  const timeZone = prefs?.timezone ?? "Asia/Kolkata";
+  const { todayDateStr, todayDayOfWeek } = getCurrentQuestClock(timeZone);
+  const recentDates = getRecentDateStrings(todayDateStr, 7);
+  const sevenDaysAgo = recentDates[0] ?? todayDateStr;
+
+  const [
+    { data: todayQuestRow },
+    { data: recentWorkoutLogs },
+    { data: todayMealLogs },
+    { data: todayCheckInRow },
+    { data: recentRecoveryDays },
+  ] = await Promise.all([
+    supabase
+      .from("daily_quests")
+      .select("id, title, status, is_rest_day, quest_items(completed)")
+      .eq("user_id", user.id)
+      .eq("quest_date", todayDateStr)
+      .maybeSingle(),
+    supabase
+      .from("workout_logs")
+      .select("logged_date, sets_completed, duration_seconds")
+      .eq("user_id", user.id)
+      .gte("logged_date", sevenDaysAgo),
+    supabase
+      .from("meal_logs")
+      .select("meal_slot, completed")
+      .eq("user_id", user.id)
+      .eq("log_date", todayDateStr),
+    supabase
+      .from("health_check_ins")
+      .select("severity, symptoms, preferred_adjustment")
+      .eq("user_id", user.id)
+      .eq("check_in_date", todayDateStr)
+      .maybeSingle(),
+    supabase
+      .from("recovery_days")
+      .select("recovery_date")
+      .eq("user_id", user.id)
+      .gte("recovery_date", sevenDaysAgo),
   ]);
 
   const totalXp = (xpRows ?? []).reduce(
@@ -84,8 +191,257 @@ export default async function DashboardPage() {
     ? activeCharRow.characters[0]
     : activeCharRow?.characters;
   const activeCharacter = joinedCharacter?.slug
-    ? getCharacterBySlug(joinedCharacter.slug)
-    : undefined;
+    ? getCharacterBySlug(joinedCharacter.slug) ?? null
+    : null;
+
+  const isAdmin = Boolean(roleRow?.role === "admin");
+  const allowedLibrary = isAdmin
+    ? "all"
+    : resolveCharacterLibrary(
+        assessment?.gender,
+        profile?.character_library_preference,
+      );
+
+  const availableThemes = ALL_DASHBOARD_THEMES.filter((t) =>
+    allowedLibrary === "all" ? true : t.gender === allowedLibrary,
+  );
+
+  // Read-only theme preview switcher (respects gender library; admins may inspect all 14)
+  const requestedPreview =
+    params.theme &&
+    availableThemes.some((t) => t.slug === params.theme)
+      ? params.theme
+      : null;
+
+  const effectiveTheme = getCharacterDashboardTheme(
+    requestedPreview ?? activeCharacter?.slug ?? "sung-jin-woo",
+  );
+  const isPreviewingOtherTheme =
+    Boolean(requestedPreview) && requestedPreview !== activeCharacter?.slug;
+
+  // Real workout plan built strictly from the user's real active character & assessment
+  const planCharacter =
+    activeCharacter ??
+    getCharacterBySlug(effectiveTheme.slug) ??
+    ALL_CHARACTERS[0] ??
+    CHARACTERS[0]!;
+
+  const injuriesRaw = (assessment?.injuries_and_limitations ?? {}) as {
+    injuries?: string;
+    disabilities?: string;
+    mobility_limits?: string;
+  };
+  const limitationsText = [
+    injuriesRaw.injuries,
+    injuriesRaw.disabilities,
+    injuriesRaw.mobility_limits,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const experienceLevel =
+    assessment?.experience_level === "intermediate" ||
+    assessment?.experience_level === "advanced"
+      ? assessment.experience_level
+      : "beginner";
+
+  const rawEquipment = assessment?.equipment_type;
+  const equipmentPrimary = Array.isArray(assessment?.equipment_primary)
+    ? assessment.equipment_primary
+    : rawEquipment === "gym"
+      ? ["gym"]
+      : rawEquipment === "home_equipment"
+        ? ["home_equipment"]
+        : ["none"];
+
+  const workoutPlan = generateWorkoutPlan({
+    characterSlug: planCharacter.slug,
+    experienceLevel,
+    equipmentPrimary,
+    homeEquipmentDetails: Array.isArray(assessment?.home_equipment_details)
+      ? assessment.home_equipment_details
+      : [],
+    minutesPerDay: assessment?.minutes_per_day ?? 45,
+    trainingDays:
+      Array.isArray(assessment?.training_days) &&
+      assessment.training_days.length > 0
+        ? assessment.training_days
+        : [1, 2, 3, 5, 6],
+    injuriesAndLimitationsText: limitationsText,
+    excludedExercises: Array.isArray(assessment?.excluded_exercises)
+      ? assessment.excluded_exercises
+      : [],
+    medicalClearanceRequired: Boolean(assessment?.medical_clearance_required),
+    medicalClearanceConfirmed: Boolean(assessment?.medical_clearance_confirmed),
+    bodyTendency:
+      (assessment?.body_tendency as
+        | "hard_gainer"
+        | "easy_gainer"
+        | "fluctuating"
+        | null) ?? null,
+  });
+
+  const todayPlan =
+    workoutPlan.days.find((d) => d.dayOfWeek === todayDayOfWeek) ??
+    workoutPlan.days[0]!;
+
+  const questItems = Array.isArray(todayQuestRow?.quest_items)
+    ? todayQuestRow.quest_items
+    : [];
+  const exerciseCount =
+    questItems.length > 0 ? questItems.length : todayPlan.exercises.length;
+  const completedCount = questItems.filter((i) => Boolean(i.completed)).length;
+  const completionPercent =
+    todayQuestRow?.status === "completed"
+      ? 100
+      : exerciseCount > 0
+        ? Math.round((completedCount / exerciseCount) * 100)
+        : 0;
+
+  // Real 7-day activity & recovery map
+  const setsByDate = new Map<string, number>();
+  let totalSets7d = 0;
+  let totalSeconds7d = 0;
+  for (const log of recentWorkoutLogs ?? []) {
+    const sets = Number(log.sets_completed ?? 0);
+    const secs = Number(log.duration_seconds ?? 0);
+    totalSets7d += sets;
+    totalSeconds7d += secs;
+    setsByDate.set(log.logged_date, (setsByDate.get(log.logged_date) ?? 0) + sets);
+  }
+
+  const recoveryDateSet = new Set(
+    (recentRecoveryDays ?? []).map((r) => r.recovery_date),
+  );
+
+  const weeklyActivity: DashboardWeeklyPoint[] = recentDates.map((dateStr) => {
+    const dayIdx = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
+    return {
+      day: SHORT_DAY_LABELS[dayIdx] ?? "Day",
+      date: dateStr,
+      workouts: setsByDate.get(dateStr) ?? 0,
+      isToday: dateStr === todayDateStr,
+      isRecovery: recoveryDateSet.has(dateStr),
+    };
+  });
+
+  const activeDaysCount = weeklyActivity.filter(
+    (d) => d.workouts > 0 || d.isRecovery,
+  ).length;
+  const weeklyConsistencyPercent = Math.round((activeDaysCount / 7) * 100);
+
+  const weeklySchedule: DashboardWeeklyScheduleDay[] = workoutPlan.days.map(
+    (day) => {
+      const names = PLAN_DAY_NAMES[day.dayOfWeek] ?? {
+        label: `Day ${day.dayOfWeek}`,
+        short: `D${day.dayOfWeek}`,
+      };
+      return {
+        dayOfWeek: day.dayOfWeek,
+        label: names.label,
+        shortLabel: names.short,
+        title: day.title,
+        isRestDay: day.isRestDay,
+        isToday: day.dayOfWeek === todayDayOfWeek,
+        exerciseCount: day.exercises.length,
+      };
+    },
+  );
+
+  // Real nutrition plan (only when user has assessment data)
+  let nutritionSummary = null;
+  if (assessment?.weight_kg && assessment?.height_cm && assessment?.age) {
+    const screeningRaw = (assessment.health_screening ?? {}) as {
+      pregnancy?: boolean;
+    };
+    const dietType: DietType =
+      assessment.diet_type === "vegan" ||
+      assessment.diet_type === "vegetarian" ||
+      assessment.diet_type === "eggetarian" ||
+      assessment.diet_type === "non_vegetarian"
+        ? assessment.diet_type
+        : "vegetarian";
+    const cuisineStyle: CuisineStyle =
+      assessment.cuisine_style &&
+      (CUISINE_STYLES as readonly string[]).includes(assessment.cuisine_style)
+        ? (assessment.cuisine_style as CuisineStyle)
+        : "indian";
+    const goals: string[] =
+      Array.isArray(assessment.goals) && assessment.goals.length > 0
+        ? assessment.goals
+        : assessment.primary_goal
+          ? [assessment.primary_goal]
+          : ["lean_muscle"];
+
+    const plan = generateNutritionPlan({
+      weightKg: Number(assessment.weight_kg),
+      heightCm: Number(assessment.height_cm),
+      age: Number(assessment.age),
+      gender: assessment.gender ?? null,
+      trainingDaysPerWeek: Array.isArray(assessment.training_days)
+        ? assessment.training_days.length
+        : 4,
+      goals,
+      bodyTendency:
+        (assessment.body_tendency as
+          | "hard_gainer"
+          | "easy_gainer"
+          | "fluctuating"
+          | null) ?? null,
+      dietType,
+      allergies: Array.isArray(assessment.allergies) ? assessment.allergies : [],
+      dailyBudgetInr: assessment.daily_budget_inr
+        ? Number(assessment.daily_budget_inr)
+        : 200,
+      preferBudget: false,
+      isPregnant: Boolean(screeningRaw.pregnancy),
+      cuisineStyle,
+      country: assessment.country ?? "",
+      stateRegion: assessment.state_region ?? "",
+    });
+
+    const completedMeals = (todayMealLogs ?? []).filter((m) =>
+      Boolean(m.completed),
+    ).length;
+
+    nutritionSummary = {
+      targetCalories: plan.energy.targetKcal,
+      proteinG: plan.energy.proteinTargetG,
+      carbsG: plan.energy.carbsTargetG,
+      fatG: plan.energy.fatTargetG,
+      completedMeals,
+      totalMeals: plan.meals.length || 5,
+      cuisineLabel: cuisineStyle.replace(/_/g, " "),
+    };
+  }
+
+  // Health check-in summary (strictly non-sensitive status label — zero menstrual dates exposed here)
+  const recoveryToday = recoveryDateSet.has(todayDateStr);
+  const severity = todayCheckInRow?.severity ?? null;
+  const healthSummary = todayCheckInRow
+    ? severity === "severe"
+      ? "Severe symptoms logged — pause strenuous exercise."
+      : severity === "moderate"
+        ? "Moderate discomfort logged — lighter session or rest suggested."
+        : severity === "mild"
+          ? "Mild discomfort logged — continue comfortably or reduce volume."
+          : "Feeling good and ready to train."
+    : recoveryToday
+      ? "Health recovery day active — no penalty."
+      : "No check-in logged yet today.";
+
+  const earnedMap = new Map(
+    (earnedAchievements ?? []).map((a) => [a.achievement_id, a.earned_at]),
+  );
+  const achievements: DashboardAchievementItem[] = (allAchievements ?? []).map(
+    (ach) => ({
+      id: ach.id,
+      title: ach.title,
+      description: ach.description,
+      xpBonus: Number(ach.xp_bonus ?? 0),
+      earnedAt: earnedMap.get(ach.id) ?? null,
+    }),
+  );
 
   const displayName =
     profile?.display_name ??
@@ -93,317 +449,62 @@ export default async function DashboardPage() {
     user.email?.split("@")[0] ??
     "Player";
 
-  const hasCharacter = Boolean(activeCharacter);
-  const onboardingDone = Boolean(profile?.onboarding_completed);
-  const awakeningDone = Boolean(profile?.awakening_completed);
-  const needsMedicalClearance =
-    Boolean(assessment?.medical_clearance_required) &&
-    !Boolean(assessment?.medical_clearance_confirmed);
-
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-6">
-        <div>
-          <p className="inline-flex items-center gap-1.5 font-hud text-xs font-bold uppercase tracking-[0.26em] text-emerald-300">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Authenticated Session Active
-          </p>
-          <h1 className="holo-glow-text mt-2 font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-white sm:text-4xl">
-            Welcome, {displayName}
-          </h1>
-          <p className="mt-1 font-mono text-xs text-slate-400">
-            {user.email}
-            {profile?.username ? ` · @${profile.username}` : ""}
-          </p>
-        </div>
-
-        <form action={signOutAction}>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-slate-200 transition hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign Out
-          </button>
-        </form>
-      </div>
-
-      {/* Medical clearance notice if triggered during safety screening */}
-      {needsMedicalClearance && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border border-amber-400/45 bg-amber-500/10 px-5 py-4 text-xs text-amber-100">
-          <div className="flex items-start gap-3">
-            <ShieldAlert
-              className="mt-0.5 h-5 w-5 shrink-0 text-amber-300"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-hud font-bold uppercase tracking-[0.18em] text-amber-200">
-                Gentle Activity Mode Active
-              </p>
-              <p className="mt-1 leading-relaxed">
-                Your health screening flagged an item requiring medical clearance
-                advice. Plans stay restricted to gentle activity until you
-                confirm clearance with a doctor.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/onboarding?edit=1"
-            className="rounded-full border border-amber-300/60 px-4 py-2 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-amber-100 hover:bg-amber-400/15"
-          >
-            Update Screening
-          </Link>
-        </div>
-      )}
-
-      {/* Phase 3 Journey Checklist */}
-      {(!hasCharacter || !onboardingDone || !awakeningDone) && (
-        <HoloPanel className="p-6">
-          <p className="font-hud text-xs font-bold uppercase tracking-[0.24em] text-purple-300">
-            Complete Your Awakening Path
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <Link
-              href="/characters"
-              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-purple-400/55"
-            >
-              {hasCharacter ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
-              )}
-              <div>
-                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
-                  1. Character Path
-                </p>
-                <p className="text-xs text-slate-400">
-                  {hasCharacter ? activeCharacter?.name : "Choose now"}
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href="/awakening"
-              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-purple-400/55"
-            >
-              {awakeningDone ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
-              )}
-              <div>
-                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
-                  2. Awakening Quest
-                </p>
-                <p className="text-xs text-slate-400">
-                  {awakeningDone ? "Accepted" : "Enter sequence"}
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href="/onboarding"
-              className="flex items-center gap-3 border border-white/10 bg-[#040814]/80 p-4 transition hover:border-sky-400/55"
-            >
-              {onboardingDone ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-slate-500" />
-              )}
-              <div>
-                <p className="font-hud text-xs font-bold uppercase tracking-[0.16em] text-white">
-                  3. Onboarding
-                </p>
-                <p className="text-xs text-slate-400">
-                  {onboardingDone ? "Completed" : "Resume wizard"}
-                </p>
-              </div>
-            </Link>
-          </div>
-        </HoloPanel>
-      )}
-
-      {/* Real XP / Rank / Streak Row */}
-      <div className="grid gap-5 md:grid-cols-3">
-        <HoloPanel className="p-6 md:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-sky-300">
-                Verified Progression (Read-Only)
-              </p>
-              <p className="mt-1 font-display text-2xl font-extrabold text-white">
-                Level {levelInfo.level} · {levelInfo.rank.title}
-              </p>
-            </div>
-            <span
-              className={cn(
-                "border px-3.5 py-1.5 font-display text-sm font-bold",
-                levelInfo.rank.accentClass,
-              )}
-            >
-              Rank {levelInfo.rank.code}
-            </span>
-          </div>
-
-          <div className="mt-5">
-            <div className="flex justify-between font-hud text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
-              <span>{levelInfo.xpIntoLevel} XP in level</span>
-              <span>{levelInfo.xpForNextLevel} XP to next</span>
-            </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-sky-400/25 bg-[#040914]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-purple-500"
-                style={{ width: `${levelInfo.progressPercent}%` }}
-              />
-            </div>
-            <p className="mt-2 font-mono text-[11px] text-slate-400">
-              Total XP ledger sum: {totalXp} XP (server-written only).
-            </p>
-          </div>
-        </HoloPanel>
-
-        <HoloPanel className="flex flex-col justify-between p-6">
-          <div>
-            <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
-              Active Streak
-            </p>
-            <p className="mt-3 flex items-center gap-2 font-display text-4xl font-extrabold text-white">
-              <Flame className="h-8 w-8 text-amber-300" aria-hidden="true" />
-              {streakRow?.current_streak ?? 0}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Longest streak: {streakRow?.longest_streak ?? 0} days
-            </p>
-          </div>
-          <p className="mt-4 text-[11px] text-slate-500">
-            Rest days and illness reports never break your streak.
-          </p>
-        </HoloPanel>
-      </div>
-
-      {/* Active Character Card */}
-      <HoloPanel className="p-6 sm:p-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-5">
-            {activeCharacter ? (
-              <>
-                <div className="h-28 w-20 shrink-0">
-                  <CharacterArtwork character={activeCharacter} brightened />
-                </div>
-                <div>
-                  <p
-                    className="font-hud text-xs font-bold uppercase tracking-[0.24em]"
-                    style={{ color: activeCharacter.accentHex }}
-                  >
-                    Active Character Path
-                  </p>
-                  <h2 className="mt-1 font-display text-2xl font-extrabold uppercase text-white">
-                    {activeCharacter.name}
-                  </h2>
-                  <p className="text-sm text-slate-300">
-                    {activeCharacter.franchise} ·{" "}
-                    {activeCharacter.programmeIdentity}
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-emerald-300">
-                    Persisted in Supabase
-                    {assessment?.experience_level
-                      ? ` · ${assessment.experience_level} · ${String(assessment.primary_goal ?? "").replace("_", " ")}`
-                      : ""}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <div>
-                <p className="flex items-center gap-2 font-hud text-xs font-bold uppercase tracking-[0.24em] text-purple-300">
-                  <Swords className="h-4 w-4" aria-hidden="true" />
-                  No Character Chosen Yet
-                </p>
-                <h2 className="mt-1 font-display text-xl font-bold uppercase text-white">
-                  Choose Your Training Path
-                </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Select one of the six characters to link to your account.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2.5">
-            <Link
-              href="/dashboard/quests"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-amber-400/60 bg-amber-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-amber-100 transition hover:bg-amber-500/25"
-            >
-              Daily Quest
-            </Link>
-            <Link
-              href="/dashboard/workouts"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-400/60 bg-emerald-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-emerald-100 transition hover:bg-emerald-500/25"
-            >
-              Start Workout
-            </Link>
-            <Link
-              href="/dashboard/nutrition"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-cyan-100 transition hover:bg-cyan-500/25"
-            >
-              View Meal Plan
-            </Link>
-            <Link
-              href="/dashboard/health"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-rose-400/60 bg-rose-500/15 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-rose-100 transition hover:bg-rose-500/25"
-            >
-              Health &amp; Recovery
-            </Link>
-            <Link
-              href="/onboarding?edit=1"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-400/50 bg-sky-500/10 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-200 transition hover:border-sky-300"
-            >
-              Edit Profile
-            </Link>
-            <Link
-              href="/characters"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-purple-400/70 bg-gradient-to-r from-violet-600/45 to-purple-600/45 px-5 py-2.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-white transition hover:brightness-115"
-            >
-              {activeCharacter ? "Change Character" : "Select Character"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </HoloPanel>
-
-      {/* Quick Navigation Hub */}
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { href: "/dashboard/quests", label: "Daily Quest" },
-          { href: "/dashboard/workouts", label: "Workouts" },
-          { href: "/dashboard/nutrition", label: "Nutrition" },
-          { href: "/dashboard/progress", label: "Progress" },
-          { href: "/dashboard/history", label: "History" },
-          { href: "/dashboard/achievements", label: "Achievements" },
-          { href: "/dashboard/profile", label: "Profile" },
-          { href: "/dashboard/settings", label: "Settings" },
-          { href: "/admin", label: "Admin Inspector" },
-        ].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="border border-white/12 bg-[#060b18]/80 px-4 py-3 text-center font-hud text-xs font-bold uppercase tracking-[0.16em] text-slate-200 transition hover:border-purple-400/65 hover:text-white"
-          >
-            {item.label}
-          </Link>
-        ))}
-      </div>
-
-      <div className="flex items-start gap-3 border border-sky-400/20 bg-sky-500/5 px-5 py-4 text-xs leading-relaxed text-slate-300">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
-        <p>
-          <strong className="text-sky-200">Phase 7 Active:</strong> Real-data
-          charts, private progress photos, history, achievements, profile,
-          CSV/JSON export, settings, account deletion, and server-protected{" "}
-          <strong>/admin</strong> character exercise severity &amp; last-day
-          inspector are live.
-        </p>
-      </div>
-    </div>
+    <ThemedDashboardView
+      theme={effectiveTheme}
+      activeCharacter={activeCharacter}
+      availablePreviewThemes={availableThemes.map((t) => ({
+        slug: t.slug,
+        name: t.name,
+        dashboardTitle: t.dashboardTitle,
+        primaryHex: t.primaryHex,
+      }))}
+      isPreviewingOtherTheme={isPreviewingOtherTheme}
+      displayName={displayName}
+      username={profile?.username ?? null}
+      level={levelInfo.level}
+      rankCode={levelInfo.rank.code}
+      rankTitle={levelInfo.rank.title}
+      totalXp={totalXp}
+      xpIntoLevel={levelInfo.xpIntoLevel}
+      xpForNextLevel={levelInfo.xpForNextLevel}
+      progressPercent={levelInfo.progressPercent}
+      currentStreak={streakRow?.current_streak ?? 0}
+      longestStreak={streakRow?.longest_streak ?? 0}
+      missionsCompleted={(completedQuestsRows ?? []).length}
+      workoutsLogged7d={totalSets7d}
+      workoutMinutes7d={Math.round(totalSeconds7d / 60)}
+      recoveryDays7d={recoveryDateSet.size}
+      onboardingDone={Boolean(profile?.onboarding_completed)}
+      awakeningDone={Boolean(profile?.awakening_completed)}
+      hasCharacter={Boolean(activeCharacter)}
+      needsMedicalClearance={
+        Boolean(assessment?.medical_clearance_required) &&
+        !Boolean(assessment?.medical_clearance_confirmed)
+      }
+      dailyQuest={{
+        title: todayPlan.title,
+        status: todayQuestRow?.status ?? "pending",
+        isRestDay: Boolean(todayQuestRow?.is_rest_day ?? todayPlan.isRestDay),
+        exerciseCount,
+        completedCount,
+        completionPercent,
+        estimatedMinutes: todayPlan.estimatedMinutes,
+      }}
+      weeklyActivity={weeklyActivity}
+      weeklyConsistencyPercent={weeklyConsistencyPercent}
+      weeklySchedule={weeklySchedule}
+      nutrition={nutritionSummary}
+      healthCheckIn={{
+        checkedInToday: Boolean(todayCheckInRow),
+        severity,
+        summary: healthSummary,
+        recoveryRecommended:
+          recoveryToday || severity === "moderate" || severity === "severe",
+        cycleTrackingOptedIn: Boolean(cyclePrefsRow?.tracking_enabled),
+      }}
+      achievements={achievements}
+      isAdmin={isAdmin}
+    />
   );
 }
