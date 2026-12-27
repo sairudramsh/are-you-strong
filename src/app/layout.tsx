@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Orbitron, Permanent_Marker, Rajdhani } from "next/font/google";
 import { Footer } from "@/components/Footer";
+import { GlobalSoundEffects } from "@/components/GlobalSoundEffects";
 import { MotionProvider } from "@/components/MotionProvider";
 import { Navbar } from "@/components/Navbar";
 import "./globals.css";
@@ -66,6 +67,7 @@ export default function RootLayout({
     >
       <body className="ays-backdrop ays-scanlines font-sans antialiased">
         <MotionProvider>
+          <GlobalSoundEffects />
           <a
             href="#main-content"
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-sky-400 focus:bg-[#050a16] focus:px-4 focus:py-2 focus:text-sm focus:text-sky-200"

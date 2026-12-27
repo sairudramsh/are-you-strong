@@ -28,7 +28,7 @@ function getSnapshot() {
 }
 
 function getServerSnapshot() {
-  return false;
+  return true;
 }
 
 export function SoundToggle({ className }: SoundToggleProps) {
@@ -50,6 +50,7 @@ export function SoundToggle({ className }: SoundToggleProps) {
   return (
     <button
       type="button"
+      data-sound="none"
       onClick={handleToggle}
       aria-pressed={enabled}
       aria-label={

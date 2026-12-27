@@ -157,7 +157,13 @@ export function AwakeningSequence({
   useEffect(() => {
     if (stage !== "prompt" || secondsLeft <= 0) return;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setSecondsLeft((prev) => {
+        const next = prev > 0 ? prev - 1 : 0;
+        if (next > 0) {
+          playSystemSound(next <= 3 ? "urgentTick" : "tick");
+        }
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(id);
   }, [stage, secondsLeft]);
@@ -172,7 +178,7 @@ export function AwakeningSequence({
         setError(result.error ?? "Could not complete awakening.");
         return;
       }
-      playSystemSound("levelUp");
+      playSystemSound("rankUp");
       setStage("accepted");
     } finally {
       setSubmitting(false);
