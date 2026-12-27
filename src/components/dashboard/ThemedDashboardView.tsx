@@ -148,6 +148,7 @@ export interface ThemedDashboardProps {
     hasPendingUnlock: boolean;
     pendingArcName: string | null;
     nextTargetSummary: string;
+    canSwitchCharacter: boolean;
   };
 }
 
@@ -289,7 +290,7 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
                   className="truncate font-hud text-[10px] font-bold uppercase tracking-[0.16em]"
                   style={{ color: theme.primaryHex }}
                 >
-                  Lv. {props.level} · Rank {props.rankCode}
+                  Lv. {props.level} · {props.evolution.hunterRank}-Rank
                 </p>
               </div>
             </div>
@@ -333,16 +334,26 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
           </div>
 
           <div className="space-y-2 border-t border-white/10 pt-3">
-            <Link
-              href="/characters"
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-white transition hover:brightness-115"
-              style={{
-                borderColor: `rgba(${theme.primaryRgb}, 0.5)`,
-                background: `rgba(${theme.primaryRgb}, 0.14)`,
-              }}
-            >
-              Switch Character
-            </Link>
+            {props.evolution.canSwitchCharacter ? (
+              <Link
+                href="/characters"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-white transition hover:brightness-115"
+                style={{
+                  borderColor: `rgba(${theme.primaryRgb}, 0.5)`,
+                  background: `rgba(${theme.primaryRgb}, 0.14)`,
+                }}
+              >
+                Switch Character
+              </Link>
+            ) : (
+              <div
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 font-hud text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200"
+                title="Character switching is locked once you reach Rank B on your current character."
+              >
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Locked ({props.evolution.hunterRank}-Rank)
+              </div>
+            )}
             <form action={signOutAction}>
               <button
                 type="submit"
@@ -655,13 +666,13 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
 
               {/* Player Status Trio: Rank / XP / Streak */}
               <div className="grid gap-3 sm:grid-cols-3">
-                {/* Rank Card */}
+                {/* Rank Card — Separate from XP Level Tier! */}
                 <div
                   className="rounded-lg border bg-black/45 p-3.5"
                   style={{ borderColor: `rgba(${theme.primaryRgb}, 0.35)` }}
                 >
                   <p className="font-hud text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-                    Rank
+                    Training Rank (Measured)
                   </p>
                   <div className="mt-1.5 flex items-center gap-2.5">
                     <ThemeMotifIcon
@@ -671,26 +682,26 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
                     />
                     <div className="min-w-0">
                       <p className="font-display text-lg font-extrabold text-white">
-                        {props.rankCode}-Rank
+                        {props.evolution.hunterRank}-Rank
                       </p>
                       <p className="truncate text-[11px] text-slate-300">
-                        {theme.rankBadgeTitle}
+                        {props.evolution.arcName}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* XP Progress Card */}
+                {/* XP Progress Card — Game Reward Only */}
                 <div
                   className="rounded-lg border bg-black/45 p-3.5"
                   style={{ borderColor: `rgba(${theme.primaryRgb}, 0.35)` }}
                 >
                   <div className="flex items-center justify-between">
                     <p className="font-hud text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-                      XP · Lv. {props.level}
+                      Level {props.level} · {props.rankTitle}
                     </p>
                     <p className="font-mono text-[10px] text-slate-300">
-                      {props.totalXp.toLocaleString()} total
+                      XP Tier
                     </p>
                   </div>
                   <p className="mt-1 font-display text-sm font-bold text-white tabular-nums">

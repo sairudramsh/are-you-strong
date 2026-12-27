@@ -16,6 +16,11 @@ import {
   type HunterRank,
 } from "@/lib/workouts/shadow-progression";
 import {
+  canSwitchCharacterAtRank,
+  normalizeLegacyArcRank,
+} from "@/lib/evolution/engine";
+import { getCharacterEvolutionConfig } from "@/lib/evolution/config";
+import {
   ALL_DASHBOARD_THEMES,
   getCharacterDashboardTheme,
 } from "@/lib/themes/character-themes";
@@ -531,26 +536,32 @@ export default async function DashboardPage({
       achievements={achievements}
       isAdmin={isAdmin}
       evolution={(() => {
+        const evoCfg = getCharacterEvolutionConfig(planCharacter.slug);
         const arcs = getTrainingArcsForCharacter(planCharacter.slug);
         const accepted = (evolutionArcRows ?? []).find((a) => a.status === "accepted");
         const pending = (evolutionArcRows ?? []).find((a) => a.status === "pending_unlock");
-        const hunterRank = (accepted?.hunter_rank ??
+        const rawRank = (accepted?.hunter_rank ??
           baselineRow?.computed_hunter_rank ??
           "E") as HunterRank;
+        const norm = normalizeLegacyArcRank(rawRank);
         const difficultyStatus = (accepted?.difficulty_tier ??
           baselineRow?.computed_tier ??
           "foundation") as DifficultyTier;
-        const fallbackArc = arcs.find((a) => a.rank === hunterRank) ?? arcs[0]!;
+        const arcIdx = ["E", "D", "C", "B", "A"].indexOf(norm.arcRank);
+        const arcName = norm.isMastered
+          ? `${evoCfg.arcs[4]} (Mastery)`
+          : evoCfg.arcs[arcIdx >= 0 ? arcIdx : 0] ?? arcs[0]!.arcName;
         return {
-          hunterRank,
-          arcName: accepted?.arc_name ?? fallbackArc.arcName,
+          hunterRank: norm.effectiveRank,
+          arcName,
           difficultyStatus,
-          targetRpe: HUNTER_RANK_STAGES[hunterRank].targetRpe,
+          targetRpe: HUNTER_RANK_STAGES[norm.effectiveRank].targetRpe,
           hasPendingUnlock: Boolean(pending),
           pendingArcName: pending?.arc_name ?? null,
           nextTargetSummary:
             latestEvalRow?.summary_message ??
-            "Complete your initial baseline and run weekly evaluations to unlock your next Training Arc.",
+            "Complete baseline, benchmarks, and weekly check-ins to qualify for your next arc.",
+          canSwitchCharacter: canSwitchCharacterAtRank(norm.effectiveRank),
         };
       })()}
     />

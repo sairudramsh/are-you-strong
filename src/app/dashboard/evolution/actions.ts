@@ -6,13 +6,15 @@ import { createClient } from "@/lib/supabase/server";
 import { getCharacterBySlug, type CharacterSlug } from "@/lib/characters";
 import { getCurrentQuestClock } from "@/lib/quests/rules";
 import {
-  evaluateFitnessBaseline,
-  evaluateWeeklyEvolution,
-  getTrainingArcsForCharacter,
-  type DifficultyTier,
-  type HunterRank,
-  type SessionDifficultyFeedback,
-} from "@/lib/workouts/shadow-progression";
+  getCharacterEvolutionConfig,
+  TRAINING_ARC_RANKS,
+  type TrainingRank,
+} from "@/lib/evolution/config";
+import {
+  evaluateStrictArcEvolution,
+  normalizeLegacyArcRank,
+} from "@/lib/evolution/engine";
+import { evaluateFitnessBaseline } from "@/lib/workouts/shadow-progression";
 
 const baselineSchema = z.object({
   pushScore: z.coerce.number().int().min(1).max(5),
@@ -21,6 +23,18 @@ const baselineSchema = z.object({
   coreScore: z.coerce.number().int().min(1).max(5),
   cardioScore: z.coerce.number().int().min(1).max(5),
   mobilityScore: z.coerce.number().int().min(1).max(5),
+  notes: z.string().trim().max(400).optional().default(""),
+});
+
+const benchmarkSchema = z.object({
+  checkType: z.enum(["baseline", "retest"]),
+  hunterRank: z.enum(["E", "D", "C", "B", "A"]),
+  strengthScore: z.coerce.number().min(0).max(500),
+  enduranceScore: z.coerce.number().min(0).max(500),
+  coreScore: z.coerce.number().min(0).max(600),
+  mobilityScore: z.coerce.number().min(0).max(10),
+  adaptedForLimitations: z.boolean().default(false),
+  formConfirmedSelfReported: z.boolean().default(false),
   notes: z.string().trim().max(400).optional().default(""),
 });
 
@@ -47,7 +61,7 @@ export interface ActionResult {
 
 function getMondayStart(dateStr: string): string {
   const d = new Date(`${dateStr}T12:00:00Z`);
-  const day = d.getUTCDay(); // 0=Sun..6=Sat
+  const day = d.getUTCDay();
   const diff = day === 0 ? -6 : 1 - day;
   d.setUTCDate(d.getUTCDate() + diff);
   return d.toISOString().slice(0, 10);
@@ -119,9 +133,12 @@ export async function saveFitnessBaselineAction(
     experienceLevel,
     hasLimitations,
   });
+  const norm = normalizeLegacyArcRank(evaluated.computedHunterRank);
+  const cfg = getCharacterEvolutionConfig(slug);
+  const arcIdx = TRAINING_ARC_RANKS.indexOf(norm.arcRank);
+  const arcName = cfg.arcs[arcIdx >= 0 ? arcIdx : 0]!;
 
   const { todayDateStr } = getCurrentQuestClock(prefs?.timezone ?? "Asia/Kolkata");
-
   const { error } = await supabase.from("fitness_baselines").insert({
     user_id: user.id,
     assessed_on: todayDateStr,
@@ -132,45 +149,80 @@ export async function saveFitnessBaselineAction(
     cardio_score: parsed.data.cardioScore,
     mobility_score: parsed.data.mobilityScore,
     computed_tier: evaluated.computedTier,
-    computed_hunter_rank: evaluated.computedHunterRank,
+    computed_hunter_rank: norm.arcRank,
     notes: parsed.data.notes || null,
   });
-
   if (error) return { ok: false, error: error.message };
 
-  // Seed initial accepted arc idempotently if user doesn't have one yet
-  const arcs = getTrainingArcsForCharacter(slug);
-  const startArc =
-    arcs.find((a) => a.rank === evaluated.computedHunterRank) ?? arcs[0]!;
-
-  const { data: existingArc } = await supabase
-    .from("training_arcs")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("character_slug", slug)
-    .eq("arc_key", startArc.arcKey)
-    .maybeSingle();
-
-  if (!existingArc) {
-    await supabase.from("training_arcs").insert({
-      user_id: user.id,
-      character_slug: slug,
-      arc_key: startArc.arcKey,
-      arc_name: startArc.arcName,
-      hunter_rank: startArc.rank,
-      difficulty_tier: evaluated.computedTier,
-      duration_weeks: startArc.durationWeeks,
-      status: "accepted",
-      objectives: startArc.objectives,
-      progression_criteria: { targetRpe: evaluated.targetRpe },
-      recovery_requirements: startArc.recoveryRequirement,
-      started_at: new Date().toISOString(),
-    });
-  }
+  await supabase.rpc("init_training_arc_for_user", {
+    p_character_slug: slug,
+    p_arc_key: `${norm.arcRank.toLowerCase()}-arc`,
+    p_arc_name: arcName,
+    p_hunter_rank: norm.arcRank,
+    p_difficulty_tier: evaluated.computedTier,
+    p_duration_weeks: norm.arcRank === "E" ? 4 : 6,
+    p_objectives: [
+      "Complete ≥ 4 weeks & ≥ 8 logged sessions.",
+      "Hit ≥ 80% scheduled sessions (health rest excluded) and ≥ 80% target sets.",
+      "Pass repeat benchmark check with self-reported good form.",
+    ],
+    p_recovery_requirements:
+      "Minimum 1–2 recovery days/week; zero penalty for valid health rest.",
+  });
 
   revalidatePath("/dashboard/evolution");
   revalidatePath("/dashboard");
   return { ok: true, message: evaluated.summary };
+}
+
+export async function saveArcBenchmarkAction(
+  raw: unknown,
+): Promise<ActionResult> {
+  const parsed = benchmarkSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid benchmark values." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+
+  const [{ data: prefs }, slug] = await Promise.all([
+    supabase
+      .from("user_preferences")
+      .select("timezone")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    getActiveCharacterSlug(supabase, user.id),
+  ]);
+  const { todayDateStr } = getCurrentQuestClock(prefs?.timezone ?? "Asia/Kolkata");
+
+  const { error } = await supabase.from("arc_benchmarks").upsert(
+    {
+      user_id: user.id,
+      character_slug: slug,
+      hunter_rank: parsed.data.hunterRank,
+      check_type: parsed.data.checkType,
+      strength_score: parsed.data.strengthScore,
+      endurance_score: parsed.data.enduranceScore,
+      core_score: parsed.data.coreScore,
+      mobility_score: parsed.data.mobilityScore,
+      adapted_for_limitations: parsed.data.adaptedForLimitations,
+      form_confirmed_self_reported: parsed.data.formConfirmedSelfReported,
+      recorded_on: todayDateStr,
+      notes: parsed.data.notes || null,
+    },
+    { onConflict: "user_id,character_slug,hunter_rank,check_type" },
+  );
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/dashboard/evolution");
+  return {
+    ok: true,
+    message: `Saved ${parsed.data.checkType} benchmark for ${parsed.data.hunterRank}-Rank.`,
+  };
 }
 
 export async function saveSessionFeedbackAction(
@@ -210,18 +262,16 @@ export async function saveSessionFeedbackAction(
     },
     { onConflict: "user_id,feedback_date" },
   );
-
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/dashboard/evolution");
   revalidatePath("/dashboard");
-  return {
-    ok: true,
-    message: "Post-session feedback saved. Next workout adapts to your recovery.",
-  };
+  return { ok: true, message: "Recovery feedback saved." };
 }
 
-export async function runWeeklyEvaluationAction(): Promise<ActionResult> {
+export async function runWeeklyEvaluationAction(
+  selfReportedGoodForm = false,
+): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -236,7 +286,7 @@ export async function runWeeklyEvaluationAction(): Promise<ActionResult> {
       .maybeSingle(),
     supabase
       .from("fitness_assessments")
-      .select("training_days")
+      .select("training_days, medical_clearance_required, medical_clearance_confirmed")
       .eq("user_id", user.id)
       .eq("is_current", true)
       .maybeSingle(),
@@ -245,25 +295,24 @@ export async function runWeeklyEvaluationAction(): Promise<ActionResult> {
 
   const { todayDateStr } = getCurrentQuestClock(prefs?.timezone ?? "Asia/Kolkata");
   const weekStart = getMondayStart(todayDateStr);
+  const fourteenDaysAgo = new Date(`${todayDateStr}T12:00:00Z`);
+  fourteenDaysAgo.setUTCDate(fourteenDaysAgo.getUTCDate() - 14);
+  const fourteenStr = fourteenDaysAgo.toISOString().slice(0, 10);
 
   const [
-    { data: latestArc },
-    { data: latestBaseline },
+    { data: arcRows },
+    { data: baselineRow },
     { data: logs },
     { data: feedbackRows },
     { data: healthRows },
     { data: recoveryRows },
-    { data: prevEval },
   ] = await Promise.all([
     supabase
       .from("training_arcs")
-      .select("hunter_rank, difficulty_tier")
+      .select("*")
       .eq("user_id", user.id)
       .eq("character_slug", slug)
-      .eq("status", "accepted")
-      .order("started_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .order("started_at", { ascending: false }),
     supabase
       .from("fitness_baselines")
       .select("computed_hunter_rank, computed_tier")
@@ -273,168 +322,213 @@ export async function runWeeklyEvaluationAction(): Promise<ActionResult> {
       .maybeSingle(),
     supabase
       .from("workout_logs")
-      .select("logged_date, sets_completed, difficulty_rating, pain_flag, rpe")
+      .select("logged_date, sets_completed, target_sets, difficulty_rating, pain_flag, rpe")
       .eq("user_id", user.id)
-      .gte("logged_date", weekStart),
+      .order("logged_date", { ascending: false }),
     supabase
       .from("session_feedback")
-      .select("difficulty_rating, fatigue_level, soreness_level")
+      .select("fatigue_level, soreness_level, difficulty_rating")
       .eq("user_id", user.id)
-      .gte("feedback_date", weekStart)
-      .order("feedback_date", { ascending: false }),
+      .gte("feedback_date", fourteenStr),
     supabase
       .from("health_check_ins")
-      .select("severity, preferred_adjustment")
+      .select("severity")
       .eq("user_id", user.id)
-      .gte("check_in_date", weekStart),
+      .gte("check_in_date", fourteenStr),
     supabase
       .from("recovery_days")
       .select("recovery_date")
       .eq("user_id", user.id)
-      .gte("recovery_date", weekStart),
-    supabase
-      .from("weekly_evaluations")
-      .select("completion_rate, sets_logged")
-      .eq("user_id", user.id)
-      .lt("week_start_date", weekStart)
-      .order("week_start_date", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .gte("recovery_date", fourteenStr),
   ]);
 
-  const currentRank = (latestArc?.hunter_rank ??
-    latestBaseline?.computed_hunter_rank ??
-    "E") as HunterRank;
-  const currentTier = (latestArc?.difficulty_tier ??
-    latestBaseline?.computed_tier ??
-    "foundation") as DifficultyTier;
+  const acceptedArc = (arcRows ?? []).find((a) => a.status === "accepted");
+  const normCurrent = normalizeLegacyArcRank(
+    acceptedArc?.hunter_rank ?? baselineRow?.computed_hunter_rank ?? "E",
+    acceptedArc?.is_mastered,
+  );
+  const currentRank: TrainingRank = normCurrent.arcRank;
 
-  const scheduledWorkouts =
+  const { data: benchmarks } = await supabase
+    .from("arc_benchmarks")
+    .select("*")
+    .eq("user_id", user.id)
+    .eq("character_slug", slug)
+    .eq("hunter_rank", currentRank);
+
+  const bmBaseRow = (benchmarks ?? []).find((b) => b.check_type === "baseline");
+  const bmRetestRow = (benchmarks ?? []).find((b) => b.check_type === "retest");
+
+  const arcStartedAt = acceptedArc?.started_at ? new Date(acceptedArc.started_at) : null;
+  const nowDate = new Date(`${todayDateStr}T12:00:00Z`);
+  const weeksInArc = arcStartedAt
+    ? Math.max(0, Math.floor((nowDate.getTime() - arcStartedAt.getTime()) / (7 * 86400_000)))
+    : 0;
+
+  const allLogs = logs ?? [];
+  const last14Logs = allLogs.filter((l) => l.logged_date >= fourteenStr);
+  const distinctArcDays = new Set(allLogs.map((l) => l.logged_date)).size;
+  const completed14Days = new Set(last14Logs.map((l) => l.logged_date)).size;
+  const latestLogDate = allLogs[0]?.logged_date ?? null;
+  const daysInactive = latestLogDate
+    ? Math.max(
+        0,
+        Math.floor(
+          (nowDate.getTime() - new Date(`${latestLogDate}T12:00:00Z`).getTime()) /
+            86400_000,
+        ),
+      )
+    : 0;
+
+  const scheduledPerWeek =
     Array.isArray(assessment?.training_days) && assessment.training_days.length > 0
       ? assessment.training_days.length
       : 4;
+  const approvedHealthRest = (recoveryRows ?? []).length;
+  const scheduledExcludingRest = Math.max(
+    1,
+    scheduledPerWeek * 2 - approvedHealthRest,
+  );
 
-  const distinctWorkoutDays = new Set((logs ?? []).map((l) => l.logged_date)).size;
-  const setsLogged = (logs ?? []).reduce(
+  const completedSetsLast2Weeks = last14Logs.reduce(
     (s, l) => s + Number(l.sets_completed ?? 0),
     0,
   );
-  const painFlagsCount = (logs ?? []).filter((l) => Boolean(l.pain_flag)).length;
-  const rpeValues = (logs ?? [])
+  const targetSetsLast2Weeks = last14Logs.reduce(
+    (s, l) => s + Number(l.target_sets ?? l.sets_completed ?? 0),
+    0,
+  );
+
+  const effortVals = last14Logs
     .map((l) => (l.rpe !== null ? Number(l.rpe) : Number(l.difficulty_rating ?? 0)))
     .filter((n) => n > 0);
-  const avgRpe =
-    rpeValues.length > 0
-      ? Math.round((rpeValues.reduce((a, b) => a + b, 0) / rpeValues.length) * 10) / 10
+  const averageEffort =
+    effortVals.length > 0
+      ? Math.round((effortVals.reduce((a, b) => a + b, 0) / effortVals.length) * 10) / 10
       : null;
+  const highEffortSessionsCount = last14Logs.filter(
+    (l) => Number(l.rpe ?? l.difficulty_rating ?? 0) >= 9,
+  ).length;
+  const painFlags14 = last14Logs.filter((l) => Boolean(l.pain_flag)).length;
+  const severeHealth14 = (healthRows ?? []).filter((h) => h.severity === "severe").length;
 
-  const fatigueVals = (feedbackRows ?? []).map((f) => Number(f.fatigue_level));
-  const sorenessVals = (feedbackRows ?? []).map((f) => Number(f.soreness_level));
-  const avgFatigue =
-    fatigueVals.length > 0
-      ? Math.round((fatigueVals.reduce((a, b) => a + b, 0) / fatigueVals.length) * 10) / 10
-      : null;
-  const avgSoreness =
-    sorenessVals.length > 0
-      ? Math.round((sorenessVals.reduce((a, b) => a + b, 0) / sorenessVals.length) * 10) / 10
-      : null;
+  const hasActiveHealthRestriction =
+    Boolean(assessment?.medical_clearance_required) &&
+    !Boolean(assessment?.medical_clearance_confirmed);
 
-  const hasSevereHealthSymptom = (healthRows ?? []).some(
-    (h) => h.severity === "severe",
-  );
-  const healthRecoveryRequested =
-    (healthRows ?? []).some(
-      (h) =>
-        h.preferred_adjustment === "recovery_day" ||
-        h.preferred_adjustment === "mobility_only",
-    ) || (recoveryRows ?? []).length > 0;
-
-  const strengthImproved = prevEval
-    ? setsLogged >= Number(prevEval.sets_logged ?? 0)
-    : setsLogged >= 8;
-  const enduranceImproved = distinctWorkoutDays >= Math.max(2, scheduledWorkouts - 1);
-
-  const result = evaluateWeeklyEvolution({
+  const result = evaluateStrictArcEvolution({
     characterSlug: slug,
     currentRank,
-    currentTier,
-    scheduledWorkouts,
-    workoutsCompleted: distinctWorkoutDays,
-    setsLogged,
-    recoveryDaysTaken: (recoveryRows ?? []).length,
-    avgRpe,
-    avgFatigue,
-    avgSoreness,
-    painFlagsCount,
-    hasSevereHealthSymptom,
-    healthRecoveryRequested,
-    recentFeedback:
-      (feedbackRows?.[0]?.difficulty_rating as SessionDifficultyFeedback | undefined) ??
-      null,
-    strengthImproved,
-    enduranceImproved,
-    previousCompletionRate: prevEval ? Number(prevEval.completion_rate) : null,
+    isArc5Mastered: normCurrent.isMastered,
+    weeksInArc,
+    sessionsInArc: distinctArcDays,
+    scheduledSessionsExcludingHealthRest: scheduledExcludingRest,
+    completedScheduledSessions: completed14Days,
+    targetSetsLast2Weeks,
+    completedSetsLast2Weeks,
+    averageEffort,
+    highEffortSessionsCount,
+    performanceFalling: false,
+    painOrInjuryFlagsLast14Days: painFlags14 + severeHealth14,
+    persistentPain: painFlags14 >= 2,
+    hasActiveHealthRestriction,
+    daysInactive,
+    benchmarkBaseline: bmBaseRow
+      ? {
+          strengthScore: Number(bmBaseRow.strength_score),
+          enduranceScore: Number(bmBaseRow.endurance_score),
+          coreScore: Number(bmBaseRow.core_score),
+          mobilityScore: Number(bmBaseRow.mobility_score),
+        }
+      : null,
+    benchmarkRetest: bmRetestRow
+      ? {
+          strengthScore: Number(bmRetestRow.strength_score),
+          enduranceScore: Number(bmRetestRow.endurance_score),
+          coreScore: Number(bmRetestRow.core_score),
+          mobilityScore: Number(bmRetestRow.mobility_score),
+        }
+      : null,
+    selfReportedGoodForm:
+      selfReportedGoodForm || Boolean(bmRetestRow?.form_confirmed_self_reported),
   });
 
-  const { error: evalErr } = await supabase.from("weekly_evaluations").upsert(
-    {
-      user_id: user.id,
-      week_start_date: weekStart,
-      week_end_date: todayDateStr,
-      character_slug: slug,
-      completion_rate: result.completionRate,
-      sets_logged: setsLogged,
-      workouts_completed: distinctWorkoutDays,
-      recovery_days_taken: (recoveryRows ?? []).length,
-      avg_rpe: avgRpe,
-      avg_fatigue: avgFatigue,
-      strength_score: result.strengthScore,
-      endurance_score: result.enduranceScore,
-      consistency_score: result.consistencyScore,
-      readiness_verdict: result.readinessVerdict,
-      current_hunter_rank: currentRank,
-      eligible_hunter_rank: result.eligibleHunterRank,
-      summary_message: result.summaryMessage,
-    },
-    { onConflict: "user_id,week_start_date" },
-  );
+  const avgFatigue =
+    (feedbackRows ?? []).length > 0
+      ? Math.round(
+          ((feedbackRows ?? []).reduce((s, f) => s + Number(f.fatigue_level), 0) /
+            (feedbackRows ?? []).length) *
+            10,
+        ) / 10
+      : null;
+
+  const verdict = result.eligible
+    ? "advance"
+    : result.difficultyAction === "stop_and_refer_professional"
+      ? "recover"
+      : result.difficultyAction === "reduce_volume_1_week" ||
+          result.difficultyAction === "restart_one_step_lighter"
+        ? "deload"
+        : "maintain";
+
+  const summaryMessage = result.eligible
+    ? result.unlockMessage
+    : `${result.recommendedSingleChange} (${result.unmetCriteria.length} unlock criteria unmet.)`;
+
+  const { error: evalErr } = await supabase.rpc("record_weekly_evaluation_rpc", {
+    p_week_start_date: weekStart,
+    p_week_end_date: todayDateStr,
+    p_character_slug: slug,
+    p_completion_rate: result.completionRatePercent,
+    p_sets_logged: completedSetsLast2Weeks,
+    p_workouts_completed: completed14Days,
+    p_recovery_days_taken: approvedHealthRest,
+    p_avg_rpe: averageEffort,
+    p_avg_fatigue: avgFatigue,
+    p_strength_score: result.benchmarkImprovedCategories.includes("strength") ? 100 : 50,
+    p_endurance_score: result.benchmarkImprovedCategories.includes("endurance") ? 100 : 50,
+    p_consistency_score: result.completionRatePercent,
+    p_readiness_verdict: verdict,
+    p_current_hunter_rank: currentRank,
+    p_eligible_hunter_rank: result.nextRank,
+    p_summary_message: summaryMessage,
+  });
 
   if (evalErr) return { ok: false, error: evalErr.message };
 
-  // Create pending unlock arc idempotently — never duplicates or forces upgrade!
-  if (result.rankUpgradeAvailable && result.nextArc) {
-    const { data: existing } = await supabase
-      .from("training_arcs")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("character_slug", slug)
-      .eq("arc_key", result.nextArc.arcKey)
-      .maybeSingle();
-
-    if (!existing) {
-      await supabase.from("training_arcs").insert({
-        user_id: user.id,
-        character_slug: slug,
-        arc_key: result.nextArc.arcKey,
-        arc_name: result.nextArc.arcName,
-        hunter_rank: result.nextArc.rank,
-        difficulty_tier: result.recommendedTier,
-        duration_weeks: result.nextArc.durationWeeks,
-        status: "pending_unlock",
-        objectives: result.nextArc.objectives,
-        progression_criteria: {
-          completionRate: result.completionRate,
-          avgRpe,
-          avgFatigue,
-        },
-        recovery_requirements: result.nextArc.recoveryRequirement,
-      });
-    }
+  if (result.eligible && result.nextArcName) {
+    const cfg = getCharacterEvolutionConfig(slug);
+    const nextArcRank = result.isMasteryUnlock ? "A" : (result.nextRank as TrainingRank);
+    await supabase.rpc("unlock_or_master_training_arc_rpc", {
+      p_character_slug: slug,
+      p_arc_key: `${nextArcRank.toLowerCase()}-arc`,
+      p_arc_name: result.nextArcName,
+      p_hunter_rank: nextArcRank,
+      p_difficulty_tier:
+        nextArcRank === "E"
+          ? "foundation"
+          : nextArcRank === "D" || nextArcRank === "C"
+            ? "developing"
+            : nextArcRank === "B"
+              ? "challenging"
+              : "advanced",
+      p_duration_weeks: 4,
+      p_objectives: [
+        `Complete ${cfg.weightingSummary}.`,
+        "Meet ≥ 80% scheduled sessions & target sets at effort ≤ 8/10.",
+        "Confirm good form (self-reported) & pass repeat benchmark.",
+      ],
+      p_recovery_requirements:
+        "1–2 recovery days/week; health rest excluded from scheduled targets.",
+      p_unlock_evidence: result.evidenceSnapshot,
+      p_form_confirmed: selfReportedGoodForm,
+      p_is_mastery: result.isMasteryUnlock,
+    });
   }
 
   revalidatePath("/dashboard/evolution");
   revalidatePath("/dashboard");
-  return { ok: true, message: result.summaryMessage };
+  return { ok: true, message: summaryMessage };
 }
 
 export async function respondToTrainingArcAction(
@@ -448,77 +542,19 @@ export async function respondToTrainingArcAction(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Please sign in first." };
 
-  const { data: target } = await supabase
-    .from("training_arcs")
-    .select("*")
-    .eq("id", arcId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!target) return { ok: false, error: "Training arc not found." };
-
-  if (decision === "decline") {
-    const { error } = await supabase
-      .from("training_arcs")
-      .update({ status: "declined", updated_at: new Date().toISOString() })
-      .eq("id", arcId)
-      .eq("user_id", user.id);
-    if (error) return { ok: false, error: error.message };
-    revalidatePath("/dashboard/evolution");
-    revalidatePath("/dashboard");
-    return {
-      ok: true,
-      message: "Kept at your current difficulty. No penalty — you can accept anytime.",
-    };
-  }
-
-  // Mark previous active arc completed
-  const { data: prevActive } = await supabase
-    .from("training_arcs")
-    .select("id, hunter_rank, difficulty_tier")
-    .eq("user_id", user.id)
-    .eq("character_slug", target.character_slug)
-    .eq("status", "accepted")
-    .maybeSingle();
-
-  if (prevActive && prevActive.id !== target.id) {
-    await supabase
-      .from("training_arcs")
-      .update({
-        status: "completed",
-        completed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", prevActive.id)
-      .eq("user_id", user.id);
-  }
-
-  const { error } = await supabase
-    .from("training_arcs")
-    .update({
-      status: "accepted",
-      started_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", arcId)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, error: error.message };
-
-  await supabase.from("workout_difficulty_history").insert({
-    user_id: user.id,
-    character_slug: target.character_slug,
-    previous_tier: prevActive?.difficulty_tier ?? "foundation",
-    new_tier: target.difficulty_tier,
-    previous_rank: prevActive?.hunter_rank ?? "E",
-    new_rank: target.hunter_rank,
-    change_reason: `User accepted ${target.arc_name} (${target.hunter_rank}-Rank) after weekly performance evaluation.`,
-    accepted_by_user: true,
+  const { error } = await supabase.rpc("respond_to_training_arc_rpc", {
+    p_arc_id: arcId,
+    p_decision: decision,
   });
+  if (error) return { ok: false, error: error.message };
 
   revalidatePath("/dashboard/evolution");
   revalidatePath("/dashboard");
   return {
     ok: true,
-    message: `${target.arc_name} accepted! Your Hunter Rank is now ${target.hunter_rank}-Rank.`,
+    message:
+      decision === "accept"
+        ? "Training Arc accepted! Progress and milestone XP awarded idempotently."
+        : "Stayed at your current difficulty. Zero penalty — you can accept anytime.",
   };
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronRight,
+  Circle,
   Lock,
   ShieldAlert,
   Sparkles,
@@ -14,26 +14,27 @@ import {
 import {
   respondToTrainingArcAction,
   runWeeklyEvaluationAction,
+  saveArcBenchmarkAction,
   saveFitnessBaselineAction,
   saveSessionFeedbackAction,
 } from "@/app/dashboard/evolution/actions";
 import type { CharacterDashboardTheme } from "@/lib/themes/character-themes";
 import type {
-  CharacterArcDefinition,
-  CharacterNotificationProfile,
-  DifficultyTier,
-  HunterRank,
-  SessionDifficultyFeedback,
-} from "@/lib/workouts/shadow-progression";
-import { HUNTER_RANK_ORDER, HUNTER_RANK_STAGES } from "@/lib/workouts/shadow-progression";
+  CharacterEvolutionConfig,
+  EffectiveTrainingRank,
+  TrainingRank,
+} from "@/lib/evolution/config";
+import type { UnmetCriterion } from "@/lib/evolution/engine";
+import { TRAINING_ARC_RANKS } from "@/lib/evolution/config";
 import { cn } from "@/lib/utils";
 
 export interface SavedArcRow {
   id: string;
   arc_key: string;
   arc_name: string;
-  hunter_rank: HunterRank;
-  difficulty_tier: DifficultyTier;
+  hunter_rank: TrainingRank;
+  is_mastered: boolean;
+  difficulty_tier: string;
   duration_weeks: number;
   status: "pending_unlock" | "accepted" | "declined" | "completed";
   objectives: string[];
@@ -51,49 +52,55 @@ export interface SavedEvaluationRow {
   avg_rpe: number | null;
   avg_fatigue: number | null;
   readiness_verdict: string;
-  current_hunter_rank: HunterRank;
-  eligible_hunter_rank: HunterRank;
+  current_hunter_rank: string;
+  eligible_hunter_rank: string;
   summary_message: string;
 }
 
 interface Props {
   theme: CharacterDashboardTheme;
-  notificationProfile: CharacterNotificationProfile;
+  evoConfig: CharacterEvolutionConfig;
   availableCharacters: { slug: string; name: string; primaryHex: string }[];
   activeCharacterSlug: string;
   isPreviewingOther: boolean;
-  allArcs: CharacterArcDefinition[];
+  fiveArcs: { rank: TrainingRank; arcKey: string; arcName: string; weighting: string }[];
   savedArcs: SavedArcRow[];
-  currentRank: HunterRank;
-  currentTier: DifficultyTier;
+  currentRank: TrainingRank;
+  effectiveRank: EffectiveTrainingRank;
+  canSwitchCharacter: boolean;
+  criteriaList: UnmetCriterion[];
+  recommendedAction: string;
   hasBaseline: boolean;
   latestBaselineSummary: string | null;
   evaluations: SavedEvaluationRow[];
+  weightingSummary: string;
 }
-
-const FEEDBACK_OPTIONS: { value: SessionDifficultyFeedback; label: string }[] = [
-  { value: "very_easy", label: "Very easy" },
-  { value: "easy", label: "Easy" },
-  { value: "moderate", label: "Moderate" },
-  { value: "challenging", label: "Challenging" },
-  { value: "very_challenging", label: "Very challenging" },
-  { value: "unable_to_complete", label: "Unable to complete" },
-];
 
 export function TrainingEvolutionView({
   theme,
-  notificationProfile,
+  evoConfig,
   availableCharacters,
   activeCharacterSlug,
   isPreviewingOther,
-  allArcs,
+  fiveArcs,
   savedArcs,
   currentRank,
-  currentTier,
+  effectiveRank,
+  canSwitchCharacter,
+  criteriaList,
+  recommendedAction,
   hasBaseline,
   latestBaselineSummary,
   evaluations,
+  weightingSummary,
 }: Props) {
+  const [formConfirmed, setFormConfirmed] = useState(false);
+  const [bmType, setBmType] = useState<"baseline" | "retest">("baseline");
+  const [bmStrength, setBmStrength] = useState("10");
+  const [bmEndurance, setBmEndurance] = useState("10");
+  const [bmCore, setBmCore] = useState("30");
+  const [bmMobility, setBmMobility] = useState("3");
+
   const [pushScore, setPushScore] = useState(2);
   const [pullScore, setPullScore] = useState(2);
   const [lowerScore, setLowerScore] = useState(2);
@@ -101,22 +108,22 @@ export function TrainingEvolutionView({
   const [cardioScore, setCardioScore] = useState(2);
   const [mobilityScore, setMobilityScore] = useState(2);
 
-  const [difficultyRating, setDifficultyRating] =
-    useState<SessionDifficultyFeedback>("moderate");
-  const [fatigueLevel, setFatigueLevel] = useState(2);
-  const [sorenessLevel, setSorenessLevel] = useState(2);
+  const [diffRating, setDiffRating] = useState("moderate");
+  const [fatigue, setFatigue] = useState(2);
+  const [soreness, setSoreness] = useState(2);
   const [sleepHours, setSleepHours] = useState("7.5");
 
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const [viewingChallenge, setViewingChallenge] = useState(false);
 
   const pendingArc = savedArcs.find((a) => a.status === "pending_unlock") ?? null;
-  const savedByKey = new Map(savedArcs.map((a) => [a.arc_key, a]));
-  const currentRankIdx = HUNTER_RANK_ORDER.indexOf(currentRank);
-  const stage = HUNTER_RANK_STAGES[currentRank];
+  const savedByRank = new Map(savedArcs.map((a) => [a.hunter_rank, a]));
+  const currentIdx = TRAINING_ARC_RANKS.indexOf(currentRank);
 
-  async function runAction(key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string }>) {
+  async function runAction(
+    key: string,
+    fn: () => Promise<{ ok: boolean; error?: string; message?: string }>,
+  ) {
     setBusy(key);
     setNotice(null);
     try {
@@ -144,38 +151,51 @@ export function TrainingEvolutionView({
               className="inline-flex items-center gap-1.5 font-hud text-xs font-bold uppercase tracking-[0.18em] text-slate-400 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to {theme.dashboardTitle} Dashboard
+              Back to Dashboard
             </Link>
             <p
               className="mt-3 font-hud text-xs font-bold uppercase tracking-[0.26em]"
               style={{ color: theme.primaryHex }}
             >
-              {notificationProfile.tag} · {theme.name}
+              {evoConfig.notificationTag} · {theme.name}
               {isPreviewingOther ? " (Preview)" : ""}
             </p>
-            <h1 className="mt-1 font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-white sm:text-3xl">
-              Training Evolution
+            <h1 className="mt-1 font-display text-2xl font-extrabold uppercase text-white sm:text-3xl">
+              Universal Difficulty Evolution
             </h1>
             <p className="mt-1 text-xs text-slate-300">
-              Current Rank: <strong className="text-white">{currentRank}-Rank ({stage.stageLabel})</strong> · Tier:{" "}
-              <strong className="uppercase text-white">{currentTier}</strong> · Target:{" "}
-              <span style={{ color: theme.secondaryHex }}>{stage.targetRpe}</span>
+              Training Rank: <strong className="text-white">{effectiveRank}-Rank</strong>
+              {effectiveRank === "S" ? " (Arc 5 Mastery)" : ""} · Weighting:{" "}
+              <span className="text-slate-200">{weightingSummary}</span> · Switching:{" "}
+              <strong className={canSwitchCharacter ? "text-emerald-300" : "text-amber-300"}>
+                {canSwitchCharacter ? "Allowed below Rank B" : "Locked (Rank B+ reached)"}
+              </strong>
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={busy === "eval"}
-            onClick={() => void runAction("eval", () => runWeeklyEvaluationAction())}
-            className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-hud text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:brightness-115 disabled:opacity-60"
-            style={{
-              background: theme.accentGradientCss,
-              boxShadow: `0 0 24px -6px rgba(${theme.primaryRgb}, 0.85)`,
-            }}
-          >
-            <TrendingUp className="h-4 w-4" aria-hidden="true" />
-            {busy === "eval" ? "Analyzing..." : "Run Weekly Evaluation"}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 text-[11px] text-slate-200">
+              <input
+                type="checkbox"
+                checked={formConfirmed}
+                onChange={(e) => setFormConfirmed(e.target.checked)}
+                className="accent-emerald-400"
+              />
+              Good form (self-reported)
+            </label>
+            <button
+              type="button"
+              disabled={busy === "eval"}
+              onClick={() =>
+                void runAction("eval", () => runWeeklyEvaluationAction(formConfirmed))
+              }
+              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-hud text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:brightness-115 disabled:opacity-60"
+              style={{ background: theme.accentGradientCss }}
+            >
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />
+              {busy === "eval" ? "Evaluating..." : "Run Evaluation"}
+            </button>
+          </div>
         </div>
 
         {notice && (
@@ -192,151 +212,89 @@ export function TrainingEvolutionView({
           </div>
         )}
 
-        {/* Character Arc Explorer (read-only preview within allowed library / admin all 14) */}
+        {/* Character Explorer Pills (respects gender lock; admins see all 14) */}
         {availableCharacters.length > 1 && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/35 p-3">
             <span className="px-1 font-hud text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
               Explore Arcs:
             </span>
-            {availableCharacters.map((c) => {
-              const selected = c.slug === theme.slug;
-              return (
-                <Link
-                  key={c.slug}
-                  href={
-                    c.slug === activeCharacterSlug
-                      ? "/dashboard/evolution"
-                      : `/dashboard/evolution?character=${c.slug}`
-                  }
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.12em] transition",
-                    selected
-                      ? "text-white"
-                      : "border-white/12 bg-white/5 text-slate-300 hover:border-white/35 hover:text-white",
-                  )}
-                  style={
-                    selected
-                      ? {
-                          borderColor: c.primaryHex,
-                          background: `rgba(${theme.primaryRgb}, 0.22)`,
-                        }
-                      : undefined
-                  }
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: c.primaryHex }}
-                  />
-                  {c.name}
-                </Link>
-              );
-            })}
+            {availableCharacters.map((c) => (
+              <Link
+                key={c.slug}
+                href={
+                  c.slug === activeCharacterSlug
+                    ? "/dashboard/evolution"
+                    : `/dashboard/evolution?character=${c.slug}`
+                }
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.12em]",
+                  c.slug === theme.slug
+                    ? "text-white"
+                    : "border-white/12 bg-white/5 text-slate-300 hover:border-white/35",
+                )}
+                style={
+                  c.slug === theme.slug
+                    ? {
+                        borderColor: c.primaryHex,
+                        background: `rgba(${theme.primaryRgb}, 0.22)`,
+                      }
+                    : undefined
+                }
+              >
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.primaryHex }} />
+                {c.name}
+              </Link>
+            ))}
           </div>
         )}
 
-        {/* Character-Specific System Notification Preview */}
-        <section
-          className="rounded-lg border px-5 py-3.5 backdrop-blur-md"
-          style={{
-            backgroundColor: theme.panelBg,
-            borderColor: `rgba(${theme.primaryRgb}, 0.55)`,
-            boxShadow: `0 0 28px -12px rgba(${theme.primaryRgb}, 0.7)`,
-          }}
-        >
-          <p
-            className="font-hud text-[11px] font-extrabold uppercase tracking-[0.24em]"
-            style={{ color: theme.primaryHex }}
-          >
-            [ {notificationProfile.tag} ] · Next Rank Announcement Preview
-          </p>
-          <p className="mt-1 font-display text-sm font-bold uppercase text-white sm:text-base">
-            {notificationProfile.unlockHeadline}{" "}
-            <span className="text-slate-300">{notificationProfile.unlockSubline}</span>
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">
-            Daily quest style: <strong className="text-slate-200">{notificationProfile.dailyQuestPrefix}</strong> · Switching characters preserves past arcs, workouts, XP, and achievements — entry rank re-evaluates safely from your latest baseline.
-          </p>
-        </section>
-
-        {/* CINEMATIC SYSTEM UNLOCK NOTIFICATION (when user qualifies for next rank!) */}
+        {/* Pending Arc Unlock Banner */}
         {pendingArc && (
           <section
-            className="rounded-lg border-2 p-6 backdrop-blur-md"
-            style={{
-              backgroundColor: theme.panelBg,
-              borderColor: theme.primaryHex,
-              boxShadow: `0 0 42px -8px rgba(${theme.primaryRgb}, 0.8)`,
-            }}
+            className="rounded-lg border-2 p-5 backdrop-blur-md"
+            style={{ backgroundColor: theme.panelBg, borderColor: theme.primaryHex }}
           >
             <p
-              className="flex items-center gap-2 font-hud text-xs font-extrabold uppercase tracking-[0.26em]"
+              className="flex items-center gap-2 font-hud text-xs font-extrabold uppercase tracking-[0.22em]"
               style={{ color: theme.primaryHex }}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              [ {notificationProfile.tag} ] · New Training Arc Unlocked
+              [ {evoConfig.notificationTag} ] · Next Arc Unlocked
             </p>
-            <h2 className="mt-2 font-display text-xl font-extrabold uppercase text-white sm:text-2xl">
+            <h2 className="mt-1 font-display text-xl font-extrabold uppercase text-white">
               {pendingArc.arc_name} ({pendingArc.hunter_rank}-Rank)
             </h2>
-            <p className="mt-1 text-xs text-slate-300">
-              {notificationProfile.unlockHeadline} {notificationProfile.unlockSubline} Review before accepting — upgrades are never forced.
-            </p>
-
-            {viewingChallenge && (
-              <div className="mt-4 rounded-lg border border-white/15 bg-black/40 p-4 text-xs text-slate-200">
-                <p className="font-hud font-bold uppercase tracking-[0.16em] text-white">
-                  Duration: {pendingArc.duration_weeks} weeks · Tier: {pendingArc.difficulty_tier}
-                </p>
-                <ul className="mt-2 list-disc space-y-1 pl-4">
-                  {(pendingArc.objectives ?? []).map((o) => (
-                    <li key={o}>{o}</li>
-                  ))}
-                </ul>
-                {pendingArc.recovery_requirements && (
-                  <p className="mt-2 text-emerald-300">
-                    Recovery: {pendingArc.recovery_requirements}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="mt-5 flex flex-wrap gap-3">
+            <p className="mt-1 text-xs text-slate-300">{evoConfig.unlockMessage}</p>
+            <div className="mt-4 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => setViewingChallenge((v) => !v)}
-                className="rounded-full border border-white/25 bg-white/5 px-5 py-2 font-hud text-xs font-bold uppercase tracking-[0.16em] text-white hover:border-white/50"
-              >
-                {viewingChallenge ? "Hide Details" : "View Challenge"}
-              </button>
-              <button
-                type="button"
-                disabled={busy === "arc-accept"}
+                disabled={busy === "accept"}
                 onClick={() =>
-                  void runAction("arc-accept", () =>
+                  void runAction("accept", () =>
                     respondToTrainingArcAction(pendingArc.id, "accept"),
                   )
                 }
-                className="rounded-full border-2 border-emerald-400 bg-emerald-500/20 px-6 py-2 font-hud text-xs font-extrabold uppercase tracking-[0.16em] text-emerald-100 hover:bg-emerald-500/35 disabled:opacity-60"
+                className="rounded-full border-2 border-emerald-400 bg-emerald-500/20 px-5 py-2 font-hud text-xs font-extrabold uppercase text-emerald-100"
               >
                 Accept Challenge
               </button>
               <button
                 type="button"
-                disabled={busy === "arc-decline"}
+                disabled={busy === "decline"}
                 onClick={() =>
-                  void runAction("arc-decline", () =>
+                  void runAction("decline", () =>
                     respondToTrainingArcAction(pendingArc.id, "decline"),
                   )
                 }
-                className="rounded-full border border-white/20 bg-black/40 px-5 py-2 font-hud text-xs font-bold uppercase tracking-[0.16em] text-slate-300 hover:text-white disabled:opacity-60"
+                className="rounded-full border border-white/20 bg-black/40 px-5 py-2 font-hud text-xs font-bold uppercase text-slate-300"
               >
-                Not Now
+                Stay Current (Not Now)
               </button>
             </div>
           </section>
         )}
 
-        {/* TRAINING ARC TIMELINE (E -> D -> C -> B -> A -> S) */}
+        {/* 5 Training Arcs (E, D, C, B, A) + S Mastery on Arc 5 */}
         <section
           className="rounded-xl border p-5 backdrop-blur-md"
           style={{
@@ -344,35 +302,28 @@ export function TrainingEvolutionView({
             borderColor: `rgba(${theme.primaryRgb}, 0.35)`,
           }}
         >
-          <p className="font-hud text-xs font-bold uppercase tracking-[0.22em] text-slate-300">
-            Progression Timeline (Real Fitness Development — Never XP Alone)
+          <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-slate-300">
+            5 Training Arcs (E → A) · S-Rank = Mastery of Arc 5
           </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            {allArcs.map((arc, idx) => {
-              const saved = savedByKey.get(arc.arcKey);
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {fiveArcs.map((arc, idx) => {
+              const saved = savedByRank.get(arc.rank);
               const isCurrent = arc.rank === currentRank;
-              const isCompleted = saved?.status === "completed" || idx < currentRankIdx;
-              const isPending = saved?.status === "pending_unlock";
+              const isDone = saved?.status === "completed" || idx < currentIdx;
+              const isMastered = arc.rank === "A" && Boolean(saved?.is_mastered);
 
               return (
                 <div
                   key={arc.arcKey}
                   className={cn(
-                    "rounded-lg border p-3.5 transition",
+                    "rounded-lg border p-3.5",
                     isCurrent
                       ? "bg-black/55"
-                      : isCompleted
+                      : isDone
                         ? "border-emerald-400/40 bg-emerald-500/10"
-                        : "border-white/10 bg-black/30 opacity-80",
+                        : "border-white/10 bg-black/30 opacity-85",
                   )}
-                  style={
-                    isCurrent
-                      ? {
-                          borderColor: theme.primaryHex,
-                          boxShadow: `0 0 22px -6px rgba(${theme.primaryRgb}, 0.75)`,
-                        }
-                      : undefined
-                  }
+                  style={isCurrent ? { borderColor: theme.primaryHex } : undefined}
                 >
                   <div className="flex items-center justify-between">
                     <span
@@ -381,36 +332,66 @@ export function TrainingEvolutionView({
                     >
                       {arc.rank}-Rank
                     </span>
-                    {isCompleted ? (
+                    {isDone || isMastered ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                    ) : isCurrent || isPending ? (
+                    ) : isCurrent ? (
                       <Sparkles className="h-4 w-4" style={{ color: theme.primaryHex }} aria-hidden="true" />
                     ) : (
                       <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                     )}
                   </div>
-                  <p className="mt-1.5 text-xs font-bold leading-snug text-white">
-                    {arc.arcName}
-                  </p>
-                  <p className="mt-1 font-mono text-[10px] text-slate-400">
-                    {arc.durationWeeks} weeks ·{" "}
-                    {isCurrent
-                      ? "Active"
-                      : isCompleted
-                        ? "Completed"
-                        : isPending
-                          ? "Unlocked"
-                          : "Locked"}
-                  </p>
+                  <p className="mt-1.5 text-xs font-bold text-white">{arc.arcName}</p>
+                  {arc.rank === "A" && (
+                    <p className="mt-1 font-mono text-[10px] text-amber-300">
+                      {isMastered ? "★ S-Rank Mastered" : "Mastery → S-Rank"}
+                    </p>
+                  )}
                 </div>
               );
             })}
           </div>
         </section>
 
-        {/* BASELINE + POST-SESSION FEEDBACK GRID */}
-        <div className="grid gap-5 lg:grid-cols-2">
-          {/* Non-Maximal Initial Fitness Baseline */}
+        {/* Live Unlock Criteria Checklist (shows every unmet criterion honestly!) */}
+        <section
+          className="rounded-xl border p-5 backdrop-blur-md"
+          style={{
+            backgroundColor: theme.panelBg,
+            borderColor: `rgba(${theme.primaryRgb}, 0.35)`,
+          }}
+        >
+          <p className="font-hud text-xs font-bold uppercase tracking-[0.2em]" style={{ color: theme.primaryHex }}>
+            Next Rank Unlock Criteria (XP Never Unlocks Training Ranks)
+          </p>
+          <p className="mt-1 text-xs text-slate-300">{recommendedAction}</p>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            {criteriaList.map((c) => (
+              <div
+                key={c.key}
+                className={cn(
+                  "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs",
+                  c.met
+                    ? "border-emerald-400/35 bg-emerald-500/10"
+                    : "border-white/12 bg-black/35",
+                )}
+              >
+                {c.met ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                )}
+                <div>
+                  <p className="font-semibold text-white">{c.label}</p>
+                  <p className="text-[11px] text-slate-400">{c.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Benchmark Check + Initial Baseline + Recovery Feedback */}
+        <div className="grid gap-5 lg:grid-cols-3">
+          {/* Arc Benchmark Check */}
           <section
             className="rounded-xl border p-5 backdrop-blur-md"
             style={{
@@ -418,49 +399,99 @@ export function TrainingEvolutionView({
               borderColor: `rgba(${theme.primaryRgb}, 0.35)`,
             }}
           >
-            <p className="font-hud text-xs font-bold uppercase tracking-[0.2em]" style={{ color: theme.primaryHex }}>
-              Initial Fitness Baseline (No Max Testing)
+            <p className="font-hud text-xs font-bold uppercase tracking-[0.18em] text-amber-300">
+              Arc Benchmark ({currentRank}-Rank)
             </p>
-            <p className="mt-1 text-xs text-slate-300">
-              Self-rate your comfortable, controlled capability (1 = just starting, 5 = strong &amp; consistent). Never train to failure for baseline checks.
-            </p>
-            {hasBaseline && latestBaselineSummary && (
-              <p className="mt-3 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
-                Latest baseline: {latestBaselineSummary}
-              </p>
-            )}
-
-            <div className="mt-4 space-y-3">
-              {[
-                { label: "Push strength", val: pushScore, set: setPushScore },
-                { label: "Pull strength", val: pullScore, set: setPullScore },
-                { label: "Lower-body strength", val: lowerScore, set: setLowerScore },
-                { label: "Core endurance", val: coreScore, set: setCoreScore },
-                { label: "Cardio endurance", val: cardioScore, set: setCardioScore },
-                { label: "Mobility", val: mobilityScore, set: setMobilityScore },
-              ].map((item) => (
-                <label key={item.label} className="block">
-                  <div className="flex justify-between text-xs text-slate-200">
-                    <span>{item.label}</span>
-                    <span className="font-mono font-bold">{item.val} / 5</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={5}
-                    value={item.val}
-                    onChange={(e) => item.set(Number(e.target.value))}
-                    className="mt-1 w-full accent-purple-500"
-                  />
-                </label>
+            <div className="mt-3 flex gap-2">
+              {(["baseline", "retest"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setBmType(t)}
+                  className={cn(
+                    "flex-1 rounded-full border py-1 font-hud text-[10px] font-bold uppercase",
+                    bmType === t ? "border-amber-400 bg-amber-500/20 text-white" : "border-white/15 text-slate-400",
+                  )}
+                >
+                  {t}
+                </button>
               ))}
             </div>
-
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+              <label>
+                <span className="text-slate-400">Strength</span>
+                <input type="number" value={bmStrength} onChange={(e) => setBmStrength(e.target.value)} className="mt-0.5 w-full rounded border border-white/15 bg-black/45 px-2 py-1.5 text-white" />
+              </label>
+              <label>
+                <span className="text-slate-400">Endurance</span>
+                <input type="number" value={bmEndurance} onChange={(e) => setBmEndurance(e.target.value)} className="mt-0.5 w-full rounded border border-white/15 bg-black/45 px-2 py-1.5 text-white" />
+              </label>
+              <label>
+                <span className="text-slate-400">Core (s)</span>
+                <input type="number" value={bmCore} onChange={(e) => setBmCore(e.target.value)} className="mt-0.5 w-full rounded border border-white/15 bg-black/45 px-2 py-1.5 text-white" />
+              </label>
+              <label>
+                <span className="text-slate-400">Mobility (1-10)</span>
+                <input type="number" value={bmMobility} onChange={(e) => setBmMobility(e.target.value)} className="mt-0.5 w-full rounded border border-white/15 bg-black/45 px-2 py-1.5 text-white" />
+              </label>
+            </div>
             <button
               type="button"
-              disabled={busy === "baseline"}
+              disabled={busy === "bm"}
               onClick={() =>
-                void runAction("baseline", () =>
+                void runAction("bm", () =>
+                  saveArcBenchmarkAction({
+                    checkType: bmType,
+                    hunterRank: currentRank,
+                    strengthScore: Number(bmStrength),
+                    enduranceScore: Number(bmEndurance),
+                    coreScore: Number(bmCore),
+                    mobilityScore: Number(bmMobility),
+                    formConfirmedSelfReported: formConfirmed,
+                  }),
+                )
+              }
+              className="mt-4 w-full rounded-full border border-amber-400/55 bg-amber-500/20 py-2 font-hud text-xs font-bold uppercase text-amber-100"
+            >
+              Save {bmType}
+            </button>
+          </section>
+
+          {/* Initial Non-Max Baseline */}
+          <section
+            className="rounded-xl border p-5 backdrop-blur-md"
+            style={{
+              backgroundColor: theme.panelBg,
+              borderColor: `rgba(${theme.primaryRgb}, 0.35)`,
+            }}
+          >
+            <p className="font-hud text-xs font-bold uppercase tracking-[0.18em]" style={{ color: theme.primaryHex }}>
+              Initial Fitness Baseline
+            </p>
+            {hasBaseline && latestBaselineSummary && (
+              <p className="mt-2 text-[11px] text-emerald-300">{latestBaselineSummary}</p>
+            )}
+            <div className="mt-3 space-y-1.5 text-[11px]">
+              {[
+                { l: "Push", v: pushScore, s: setPushScore },
+                { l: "Pull", v: pullScore, s: setPullScore },
+                { l: "Legs", v: lowerScore, s: setLowerScore },
+                { l: "Core", v: coreScore, s: setCoreScore },
+                { l: "Cardio", v: cardioScore, s: setCardioScore },
+                { l: "Mobility", v: mobilityScore, s: setMobilityScore },
+              ].map((x) => (
+                <div key={x.l} className="flex items-center gap-2">
+                  <span className="w-14 text-slate-300">{x.l}</span>
+                  <input type="range" min={1} max={5} value={x.v} onChange={(e) => x.s(Number(e.target.value))} className="flex-1 accent-purple-500" />
+                  <span className="w-4 font-mono text-white">{x.v}</span>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={busy === "base"}
+              onClick={() =>
+                void runAction("base", () =>
                   saveFitnessBaselineAction({
                     pushScore,
                     pullScore,
@@ -471,14 +502,13 @@ export function TrainingEvolutionView({
                   }),
                 )
               }
-              className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 py-2.5 font-hud text-xs font-extrabold uppercase tracking-[0.18em] text-white hover:bg-white/20 disabled:opacity-60"
+              className="mt-4 w-full rounded-full border border-white/25 bg-white/10 py-2 font-hud text-xs font-bold uppercase text-white"
             >
-              {busy === "baseline" ? "Saving..." : hasBaseline ? "Update Baseline" : "Save Baseline"}
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              Save Baseline
             </button>
           </section>
 
-          {/* Post-Session Quest Difficulty & Recovery Check-In */}
+          {/* Post-Session Recovery */}
           <section
             className="rounded-xl border p-5 backdrop-blur-md"
             style={{
@@ -486,105 +516,58 @@ export function TrainingEvolutionView({
               borderColor: `rgba(${theme.primaryRgb}, 0.35)`,
             }}
           >
-            <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-sky-300">
-              How Difficult Was Today&apos;s Quest?
+            <p className="font-hud text-xs font-bold uppercase tracking-[0.18em] text-sky-300">
+              Post-Session Feedback
             </p>
-            <p className="mt-1 text-xs text-slate-300">
-              Your effort, fatigue, soreness, and sleep guide whether difficulty increases, holds steady, or deloads safely.
-            </p>
-
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {FEEDBACK_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setDifficultyRating(opt.value)}
-                  className={cn(
-                    "rounded-lg border px-2.5 py-2 text-xs font-semibold transition",
-                    difficultyRating === opt.value
-                      ? "text-white"
-                      : "border-white/12 bg-black/35 text-slate-300 hover:border-white/35",
-                  )}
-                  style={
-                    difficultyRating === opt.value
-                      ? {
-                          borderColor: theme.primaryHex,
-                          background: `rgba(${theme.primaryRgb}, 0.25)`,
-                        }
-                      : undefined
-                  }
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-4 space-y-3">
+            <select
+              value={diffRating}
+              onChange={(e) => setDiffRating(e.target.value)}
+              className="mt-3 w-full rounded border border-white/15 bg-black/50 px-2 py-2 text-xs text-white"
+            >
+              <option value="very_easy">Very easy</option>
+              <option value="easy">Easy</option>
+              <option value="moderate">Moderate</option>
+              <option value="challenging">Challenging</option>
+              <option value="very_challenging">Very challenging</option>
+              <option value="unable_to_complete">Unable to complete</option>
+            </select>
+            <div className="mt-3 space-y-2 text-[11px]">
+              <div className="flex items-center gap-2">
+                <span className="w-16 text-slate-300">Fatigue</span>
+                <input type="range" min={1} max={5} value={fatigue} onChange={(e) => setFatigue(Number(e.target.value))} className="flex-1 accent-sky-400" />
+                <span className="w-4 font-mono text-white">{fatigue}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-16 text-slate-300">Soreness</span>
+                <input type="range" min={1} max={5} value={soreness} onChange={(e) => setSoreness(Number(e.target.value))} className="flex-1 accent-amber-400" />
+                <span className="w-4 font-mono text-white">{soreness}</span>
+              </div>
               <label className="block">
-                <div className="flex justify-between text-xs text-slate-200">
-                  <span>Fatigue level (1 = fresh, 5 = exhausted)</span>
-                  <span className="font-mono font-bold">{fatigueLevel} / 5</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  value={fatigueLevel}
-                  onChange={(e) => setFatigueLevel(Number(e.target.value))}
-                  className="mt-1 w-full accent-sky-400"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between text-xs text-slate-200">
-                  <span>Muscle soreness (1 = none, 5 = very sore)</span>
-                  <span className="font-mono font-bold">{sorenessLevel} / 5</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  value={sorenessLevel}
-                  onChange={(e) => setSorenessLevel(Number(e.target.value))}
-                  className="mt-1 w-full accent-amber-400"
-                />
-              </label>
-
-              <label className="block">
-                <span className="text-xs text-slate-200">Sleep last night (hours, optional)</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  min={0}
-                  max={24}
-                  value={sleepHours}
-                  onChange={(e) => setSleepHours(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-sm text-white"
-                />
+                <span className="text-slate-400">Sleep (hours)</span>
+                <input type="number" step="0.5" min={0} max={24} value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} className="mt-0.5 w-full rounded border border-white/15 bg-black/45 px-2 py-1 text-white" />
               </label>
             </div>
-
             <button
               type="button"
-              disabled={busy === "feedback"}
+              disabled={busy === "fb"}
               onClick={() =>
-                void runAction("feedback", () =>
+                void runAction("fb", () =>
                   saveSessionFeedbackAction({
-                    difficultyRating,
-                    fatigueLevel,
-                    sorenessLevel,
+                    difficultyRating: diffRating,
+                    fatigueLevel: fatigue,
+                    sorenessLevel: soreness,
                     sleepHours: sleepHours ? Number(sleepHours) : null,
                   }),
                 )
               }
-              className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-sky-400/55 bg-sky-500/20 py-2.5 font-hud text-xs font-extrabold uppercase tracking-[0.18em] text-sky-100 hover:bg-sky-500/30 disabled:opacity-60"
+              className="mt-4 w-full rounded-full border border-sky-400/55 bg-sky-500/20 py-2 font-hud text-xs font-bold uppercase text-sky-100"
             >
-              {busy === "feedback" ? "Saving..." : "Log Session Recovery"}
+              Log Feedback
             </button>
           </section>
         </div>
 
-        {/* WEEKLY EVALUATION HISTORY */}
+        {/* Evaluations History */}
         <section
           className="rounded-xl border p-5 backdrop-blur-md"
           style={{
@@ -593,51 +576,33 @@ export function TrainingEvolutionView({
           }}
         >
           <p className="font-hud text-xs font-bold uppercase tracking-[0.2em] text-white">
-            Weekly Performance Evaluations
+            Weekly Evaluations ({evaluations.length})
           </p>
           {evaluations.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-400">
-              No weekly evaluation saved yet. Log workouts and click{" "}
-              <strong className="text-white">Run Weekly Evaluation</strong> above to analyze your readiness honestly.
-            </p>
+            <p className="mt-2 text-xs text-slate-400">No evaluations recorded yet.</p>
           ) : (
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-3 space-y-2">
               {evaluations.map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/35 px-4 py-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 bg-black/35 px-3 py-2 text-xs"
                 >
-                  <div>
-                    <p className="font-hud font-bold uppercase text-white">
-                      Week of {ev.week_start_date} ·{" "}
-                      <span
-                        className={
-                          ev.readiness_verdict === "advance"
-                            ? "text-emerald-300"
-                            : ev.readiness_verdict === "recover"
-                              ? "text-rose-300"
-                              : ev.readiness_verdict === "deload"
-                                ? "text-amber-300"
-                                : "text-sky-300"
-                        }
-                      >
-                        {ev.readiness_verdict.toUpperCase()}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-slate-300">{ev.summary_message}</p>
-                  </div>
-                  <div className="font-mono text-[11px] text-slate-400">
-                    {ev.completion_rate}% · {ev.workouts_completed} workouts · {ev.sets_logged} sets
-                  </div>
+                  <span>
+                    <strong className="text-white">{ev.week_start_date}</strong> ·{" "}
+                    <span className="uppercase text-sky-300">{ev.readiness_verdict}</span> —{" "}
+                    {ev.summary_message}
+                  </span>
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {ev.completion_rate}% · {ev.sets_logged} sets
+                  </span>
                 </div>
               ))}
             </div>
           )}
-
           <div className="mt-4 flex items-start gap-2 border-t border-white/10 pt-3 text-[11px] text-slate-400">
             <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
             <p>
-              Safety rule: Hunter Ranks advance only from verified workouts, recovery, and readiness — never XP alone. Missed workouts are never doubled, and health/recovery days carry zero penalties.
+              Server-only evaluation &amp; unlock RPCs enforce unique (user, character, rank) keys so arcs and XP cannot be duplicated. Character switching is allowed only below Rank B (E, D, or C).
             </p>
           </div>
         </section>

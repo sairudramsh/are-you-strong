@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPublicEnvStatus } from "@/lib/env";
 import { getCharacterBySlug, type CharacterSlug } from "@/lib/characters";
 import { resolveCharacterLibrary } from "@/lib/health/recovery";
+import { canSwitchCharacterAtRank, normalizeLegacyArcRank } from "@/lib/evolution/engine";
 import { CharacterSelectionPage } from "@/components/character-selection/CharacterSelectionPage";
 
 export const metadata: Metadata = {
@@ -66,12 +67,35 @@ export default async function CharactersPage() {
   const isFilteredByProfile =
     assessment?.gender === "male" || assessment?.gender === "female";
 
+  let switchLockedRank: string | null = null;
+  if (initialServerSlug) {
+    const { data: arcRows } = await supabase
+      .from("training_arcs")
+      .select("hunter_rank, status")
+      .eq("user_id", user.id)
+      .eq("character_slug", initialServerSlug)
+      .in("status", ["accepted", "completed"]);
+
+    const rankOrder = ["E", "D", "C", "B", "A", "S"];
+    let highest: "E" | "D" | "C" | "B" | "A" | "S" = "E";
+    for (const row of arcRows ?? []) {
+      const norm = normalizeLegacyArcRank(row.hunter_rank);
+      if (rankOrder.indexOf(norm.effectiveRank) > rankOrder.indexOf(highest)) {
+        highest = norm.effectiveRank;
+      }
+    }
+    if (!canSwitchCharacterAtRank(highest)) {
+      switchLockedRank = highest;
+    }
+  }
+
   return (
     <CharacterSelectionPage
       isAuthenticated={true}
       initialServerSlug={initialServerSlug}
       initialLibrary={resolvedLibrary}
       isFilteredByProfile={isFilteredByProfile}
+      switchLockedRank={switchLockedRank}
     />
   );
 }

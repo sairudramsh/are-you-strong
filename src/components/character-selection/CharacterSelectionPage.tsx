@@ -62,15 +62,18 @@ export function CharacterSelectionPage({
   isAuthenticated = false,
   initialLibrary = "male",
   isFilteredByProfile = false,
+  switchLockedRank = null,
 }: {
   initialServerSlug?: CharacterSlug | null;
   isAuthenticated?: boolean;
   initialLibrary?: "male" | "female" | "all";
   isFilteredByProfile?: boolean;
+  switchLockedRank?: string | null;
 }) {
   const [guestLibrary, setGuestLibrary] = useState<"male" | "female" | "all">(
     initialLibrary === "all" && !isAuthenticated ? "male" : initialLibrary,
   );
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const activeLibrary = isFilteredByProfile ? initialLibrary : guestLibrary;
   const visibleCharacters = getCharactersByLibrary(activeLibrary);
   const [selected, setSelected] = useState<CharacterProfile | null>(null);
@@ -111,11 +114,24 @@ export function CharacterSelectionPage({
 
   async function handleConfirmCharacter(character: CharacterProfile) {
     if (submittingRef.current) return;
+    if (switchLockedRank && confirmedSlug && character.slug !== confirmedSlug) {
+      setSwitchError(
+        `Character switching is locked at Rank ${switchLockedRank}. Switching is allowed only below Rank B (E, D, or C).`,
+      );
+      setSelected(null);
+      return;
+    }
+    setSwitchError(null);
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const serverResult = await saveCharacterChoiceAction(character.slug);
-      if (serverResult.ok && serverResult.persistenceMode === "supabase") {
+      if (!serverResult.ok) {
+        setSwitchError(serverResult.message ?? "Could not switch character.");
+        setSelected(null);
+        return;
+      }
+      if (serverResult.persistenceMode === "supabase") {
         setServerRecord({
           slug: character.slug,
           selectedAtIso: new Date().toISOString(),
@@ -172,6 +188,16 @@ export function CharacterSelectionPage({
             Choose the path you want to walk.
           </p>
           {/* Gender-based filtering badge OR inclusive library toggle */}
+          {switchLockedRank && (
+            <p className="mt-3 rounded-full border border-amber-400/50 bg-amber-500/15 px-4 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-amber-200">
+              Switching locked at Rank {switchLockedRank} (allowed below Rank B only)
+            </p>
+          )}
+          {switchError && (
+            <p role="alert" className="mt-3 rounded-lg border border-rose-400/45 bg-rose-500/15 px-4 py-2 text-xs text-rose-100">
+              {switchError}
+            </p>
+          )}
           {isFilteredByProfile ? (
             <p className="mt-3 rounded-full border border-purple-400/40 bg-purple-500/15 px-4 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.18em] text-purple-200">
               {initialLibrary === "female"

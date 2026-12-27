@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicEnvStatus } from "@/lib/env";
 import { getCharacterBySlug } from "@/lib/characters";
+import { canSwitchCharacterAtRank, normalizeLegacyArcRank } from "@/lib/evolution/engine";
 import {
   forgotPasswordSchema,
   getSafeRedirectPath,
@@ -220,6 +221,44 @@ export async function saveCharacterChoiceAction(
       persistenceMode: "local-preview",
       message: "Saved locally. Sign in to save to your AYS account.",
     };
+  }
+
+  // Owner rule: character switching allowed ONLY BELOW Rank B (E, D, or C).
+  // Once Rank B, A, or S (Arc 5 Mastery) is reached on the active character, switching is locked.
+  const { data: activeCharRow } = await supabase
+    .from("user_characters")
+    .select("characters(slug)")
+    .eq("user_id", user.id)
+    .eq("is_active", true)
+    .maybeSingle();
+  const joinedActive = Array.isArray(activeCharRow?.characters)
+    ? activeCharRow.characters[0]
+    : activeCharRow?.characters;
+  const activeSlug = joinedActive?.slug ?? null;
+
+  if (activeSlug && activeSlug !== slug) {
+    const { data: arcRows } = await supabase
+      .from("training_arcs")
+      .select("hunter_rank, status")
+      .eq("user_id", user.id)
+      .eq("character_slug", activeSlug)
+      .in("status", ["accepted", "completed"]);
+
+    const rankOrder = ["E", "D", "C", "B", "A", "S"];
+    let highestRank: "E" | "D" | "C" | "B" | "A" | "S" = "E";
+    for (const row of arcRows ?? []) {
+      const norm = normalizeLegacyArcRank(row.hunter_rank);
+      if (rankOrder.indexOf(norm.effectiveRank) > rankOrder.indexOf(highestRank)) {
+        highestRank = norm.effectiveRank;
+      }
+    }
+    if (!canSwitchCharacterAtRank(highestRank)) {
+      return {
+        ok: false,
+        persistenceMode: "supabase",
+        message: `Character switching is locked at Rank ${highestRank}. Switching is allowed only below Rank B (E, D, or C).`,
+      };
+    }
   }
 
   const { error } = await supabase.rpc("select_character", { p_slug: slug });
