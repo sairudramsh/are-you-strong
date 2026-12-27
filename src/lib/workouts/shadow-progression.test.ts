@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ALL_CHARACTERS } from "@/lib/characters";
 import {
   buildAdaptiveDailyMission,
+  computeInitialRankForCharacterSwitch,
   evaluateFitnessBaseline,
   evaluateWeeklyEvolution,
+  getCharacterNotificationProfile,
   getTrainingArcsForCharacter,
 } from "./shadow-progression";
 
@@ -212,6 +214,80 @@ describe("Shadow Monarch Progressive Training & Difficulty Evolution", () => {
     });
     expect(painRes.readinessVerdict).toBe("recover");
     expect(painRes.rankUpgradeAvailable).toBe(false);
+  });
+
+  it("gives all 14 characters distinct notifications, quest prefixes, and exact requested arc names", () => {
+    const tags = new Set<string>();
+    const headlines = new Set<string>();
+    const prefixes = new Set<string>();
+    for (const c of ALL_CHARACTERS) {
+      const notif = getCharacterNotificationProfile(c.slug);
+      tags.add(notif.tag);
+      headlines.add(notif.unlockHeadline);
+      prefixes.add(notif.dailyQuestPrefix);
+    }
+    expect(tags.size).toBe(14);
+    expect(prefixes.size).toBe(14);
+    expect(headlines.size).toBeGreaterThanOrEqual(12);
+
+    expect(getTrainingArcsForCharacter("baki-hanma")[0]?.arcName).toBe("Foundation Fighter Arc");
+    expect(getTrainingArcsForCharacter("toji-fushiguro")[0]?.arcName).toBe("Predator Awakening");
+    expect(getTrainingArcsForCharacter("saitama")[3]?.arcName).toBe("Limit Breaker Arc");
+    expect(getTrainingArcsForCharacter("roronoa-zoro")[1]?.arcName).toBe("Sword Warrior Conditioning");
+    expect(getTrainingArcsForCharacter("izuku-midoriya")[2]?.arcName).toBe("Full Body Evolution");
+    expect(getTrainingArcsForCharacter("mikasa-ackerman")[3]?.arcName).toBe("Elite Soldier Arc");
+    expect(getTrainingArcsForCharacter("maki-zenin")[2]?.arcName).toBe("Explosive Power");
+    expect(getTrainingArcsForCharacter("nobara-kugisaki")[4]?.arcName).toBe("Resolute Evolution");
+    expect(getTrainingArcsForCharacter("erza-scarlet")[2]?.arcName).toBe("Armour Conditioning");
+    expect(getTrainingArcsForCharacter("android-18")[0]?.arcName).toBe("System Initialization");
+    expect(getTrainingArcsForCharacter("yor-forger")[4]?.arcName).toBe("Silent Predator Arc");
+    expect(getTrainingArcsForCharacter("tsunade")[4]?.arcName).toBe("Legendary Strength Arc");
+    expect(getTrainingArcsForCharacter("rukia-kuchiki")[4]?.arcName).toBe("Ice Warrior Mastery");
+  });
+
+  it("caps entry rank safely when switching characters (never copies S-Rank automatically)", () => {
+    const fromSRank = computeInitialRankForCharacterSwitch({
+      latestBaselineRank: "S",
+      latestBaselineTier: "advanced",
+    });
+    expect(fromSRank.rank).toBe("C");
+
+    const withLimits = computeInitialRankForCharacterSwitch({
+      latestBaselineRank: "C",
+      latestBaselineTier: "developing",
+      hasLimitations: true,
+    });
+    expect(withLimits.rank).toBe("E");
+    expect(withLimits.tier).toBe("foundation");
+
+    const noBaseline = computeInitialRankForCharacterSwitch({});
+    expect(noBaseline.rank).toBe("E");
+  });
+
+  it("generates personalized beginner/intermediate/advanced daily missions for male & female characters", () => {
+    const mikasaBeg = buildAdaptiveDailyMission({
+      characterSlug: "mikasa-ackerman",
+      dayOfWeek: 1,
+      experienceLevel: "beginner",
+      currentRank: "E",
+      equipmentPrimary: ["none"],
+      minutesPerDay: 30,
+      trainingDays: [1, 3, 5],
+    });
+    expect(mikasaBeg.questLabel).toContain("Soldier Mission");
+    expect(mikasaBeg.systemBanner).toContain("SCOUT DISPATCH");
+
+    const erzaAdv = buildAdaptiveDailyMission({
+      characterSlug: "erza-scarlet",
+      dayOfWeek: 1,
+      experienceLevel: "advanced",
+      currentRank: "B",
+      equipmentPrimary: ["gym"],
+      minutesPerDay: 60,
+      trainingDays: [1, 2, 4, 5, 6],
+    });
+    expect(erzaAdv.questLabel).toContain("Knight Quest");
+    expect(erzaAdv.systemBanner).toContain("KNIGHT COMMAND");
   });
 
   it("never awards higher Hunter Rank solely for huge XP without real performance", () => {

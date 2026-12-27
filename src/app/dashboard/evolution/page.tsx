@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCharacterBySlug } from "@/lib/characters";
-import { getCharacterDashboardTheme } from "@/lib/themes/character-themes";
+import { resolveCharacterLibrary } from "@/lib/health/recovery";
 import {
+  ALL_DASHBOARD_THEMES,
+  getCharacterDashboardTheme,
+} from "@/lib/themes/character-themes";
+import {
+  getCharacterNotificationProfile,
   getTrainingArcsForCharacter,
   type DifficultyTier,
   type HunterRank,
@@ -20,7 +25,11 @@ export const metadata: Metadata = {
     "Shadow Monarch progressive training baseline, post-session recovery feedback, weekly readiness evaluations, and E–S Hunter Rank Training Arcs.",
 };
 
-export default async function TrainingEvolutionPage() {
+export default async function TrainingEvolutionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ character?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -30,35 +39,78 @@ export default async function TrainingEvolutionPage() {
     redirect("/login?next=/dashboard/evolution");
   }
 
-  const [{ data: activeCharRow }, { data: baselineRow }, { data: evalRows }] =
-    await Promise.all([
-      supabase
-        .from("user_characters")
-        .select("characters(slug)")
-        .eq("user_id", user.id)
-        .eq("is_active", true)
-        .maybeSingle(),
-      supabase
-        .from("fitness_baselines")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("assessed_on", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from("weekly_evaluations")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("week_start_date", { ascending: false })
-        .limit(8),
-    ]);
+  const params = await searchParams;
+
+  const [
+    { data: profile },
+    { data: roleRow },
+    { data: assessment },
+    { data: activeCharRow },
+    { data: baselineRow },
+    { data: evalRows },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("character_library_preference")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .maybeSingle(),
+    supabase
+      .from("fitness_assessments")
+      .select("gender")
+      .eq("user_id", user.id)
+      .eq("is_current", true)
+      .maybeSingle(),
+    supabase
+      .from("user_characters")
+      .select("characters(slug)")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .maybeSingle(),
+    supabase
+      .from("fitness_baselines")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("assessed_on", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("weekly_evaluations")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("week_start_date", { ascending: false })
+      .limit(8),
+  ]);
 
   const joined = Array.isArray(activeCharRow?.characters)
     ? activeCharRow.characters[0]
     : activeCharRow?.characters;
-  const characterSlug =
+  const activeSlug =
     (joined?.slug ? getCharacterBySlug(joined.slug)?.slug : undefined) ??
     "sung-jin-woo";
+
+  const isAdmin = Boolean(roleRow?.role === "admin");
+  const allowedLibrary = isAdmin
+    ? "all"
+    : resolveCharacterLibrary(
+        assessment?.gender,
+        profile?.character_library_preference,
+      );
+  const availableThemes = ALL_DASHBOARD_THEMES.filter((t) =>
+    allowedLibrary === "all" ? true : t.gender === allowedLibrary,
+  );
+
+  const previewSlug =
+    params.character && availableThemes.some((t) => t.slug === params.character)
+      ? getCharacterBySlug(params.character)?.slug
+      : undefined;
+  const characterSlug = previewSlug ?? activeSlug;
+  const isPreviewingOther = characterSlug !== activeSlug;
 
   const { data: arcRows } = await supabase
     .from("training_arcs")
@@ -115,6 +167,14 @@ export default async function TrainingEvolutionPage() {
   return (
     <TrainingEvolutionView
       theme={getCharacterDashboardTheme(characterSlug)}
+      notificationProfile={getCharacterNotificationProfile(characterSlug)}
+      availableCharacters={availableThemes.map((t) => ({
+        slug: t.slug,
+        name: t.name,
+        primaryHex: t.primaryHex,
+      }))}
+      activeCharacterSlug={activeSlug}
+      isPreviewingOther={isPreviewingOther}
       allArcs={getTrainingArcsForCharacter(characterSlug)}
       savedArcs={savedArcs}
       currentRank={currentRank}

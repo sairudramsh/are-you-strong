@@ -20,6 +20,7 @@ import {
 import type { CharacterDashboardTheme } from "@/lib/themes/character-themes";
 import type {
   CharacterArcDefinition,
+  CharacterNotificationProfile,
   DifficultyTier,
   HunterRank,
   SessionDifficultyFeedback,
@@ -57,6 +58,10 @@ export interface SavedEvaluationRow {
 
 interface Props {
   theme: CharacterDashboardTheme;
+  notificationProfile: CharacterNotificationProfile;
+  availableCharacters: { slug: string; name: string; primaryHex: string }[];
+  activeCharacterSlug: string;
+  isPreviewingOther: boolean;
   allArcs: CharacterArcDefinition[];
   savedArcs: SavedArcRow[];
   currentRank: HunterRank;
@@ -77,6 +82,10 @@ const FEEDBACK_OPTIONS: { value: SessionDifficultyFeedback; label: string }[] = 
 
 export function TrainingEvolutionView({
   theme,
+  notificationProfile,
+  availableCharacters,
+  activeCharacterSlug,
+  isPreviewingOther,
   allArcs,
   savedArcs,
   currentRank,
@@ -141,7 +150,8 @@ export function TrainingEvolutionView({
               className="mt-3 font-hud text-xs font-bold uppercase tracking-[0.26em]"
               style={{ color: theme.primaryHex }}
             >
-              System – Difficulty Evolution · {theme.name}
+              {notificationProfile.tag} · {theme.name}
+              {isPreviewingOther ? " (Preview)" : ""}
             </p>
             <h1 className="mt-1 font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-white sm:text-3xl">
               Training Evolution
@@ -182,6 +192,72 @@ export function TrainingEvolutionView({
           </div>
         )}
 
+        {/* Character Arc Explorer (read-only preview within allowed library / admin all 14) */}
+        {availableCharacters.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/35 p-3">
+            <span className="px-1 font-hud text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+              Explore Arcs:
+            </span>
+            {availableCharacters.map((c) => {
+              const selected = c.slug === theme.slug;
+              return (
+                <Link
+                  key={c.slug}
+                  href={
+                    c.slug === activeCharacterSlug
+                      ? "/dashboard/evolution"
+                      : `/dashboard/evolution?character=${c.slug}`
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.12em] transition",
+                    selected
+                      ? "text-white"
+                      : "border-white/12 bg-white/5 text-slate-300 hover:border-white/35 hover:text-white",
+                  )}
+                  style={
+                    selected
+                      ? {
+                          borderColor: c.primaryHex,
+                          background: `rgba(${theme.primaryRgb}, 0.22)`,
+                        }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: c.primaryHex }}
+                  />
+                  {c.name}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Character-Specific System Notification Preview */}
+        <section
+          className="rounded-lg border px-5 py-3.5 backdrop-blur-md"
+          style={{
+            backgroundColor: theme.panelBg,
+            borderColor: `rgba(${theme.primaryRgb}, 0.55)`,
+            boxShadow: `0 0 28px -12px rgba(${theme.primaryRgb}, 0.7)`,
+          }}
+        >
+          <p
+            className="font-hud text-[11px] font-extrabold uppercase tracking-[0.24em]"
+            style={{ color: theme.primaryHex }}
+          >
+            [ {notificationProfile.tag} ] · Next Rank Announcement Preview
+          </p>
+          <p className="mt-1 font-display text-sm font-bold uppercase text-white sm:text-base">
+            {notificationProfile.unlockHeadline}{" "}
+            <span className="text-slate-300">{notificationProfile.unlockSubline}</span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            Daily quest style: <strong className="text-slate-200">{notificationProfile.dailyQuestPrefix}</strong> · Switching characters preserves past arcs, workouts, XP, and achievements — entry rank re-evaluates safely from your latest baseline.
+          </p>
+        </section>
+
         {/* CINEMATIC SYSTEM UNLOCK NOTIFICATION (when user qualifies for next rank!) */}
         {pendingArc && (
           <section
@@ -197,13 +273,13 @@ export function TrainingEvolutionView({
               style={{ color: theme.primaryHex }}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              [ System Notification ] · New Training Arc Unlocked
+              [ {notificationProfile.tag} ] · New Training Arc Unlocked
             </p>
             <h2 className="mt-2 font-display text-xl font-extrabold uppercase text-white sm:text-2xl">
               {pendingArc.arc_name} ({pendingArc.hunter_rank}-Rank)
             </h2>
             <p className="mt-1 text-xs text-slate-300">
-              Player performance analysis complete. Your development exceeded the previous target. Review before accepting — upgrades are never forced.
+              {notificationProfile.unlockHeadline} {notificationProfile.unlockSubline} Review before accepting — upgrades are never forced.
             </p>
 
             {viewingChallenge && (

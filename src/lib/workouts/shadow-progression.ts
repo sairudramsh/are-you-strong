@@ -125,108 +125,241 @@ const ARC_NAMES_BY_CHARACTER: Record<CharacterSlug, readonly [string, string, st
   "baki-hanma": [
     "Foundation Fighter Arc",
     "Combat Strength Arc",
-    "Arena Grit Arc",
     "Beast Conditioning Arc",
-    "Apex Grappler Arc",
     "Ultimate Warrior Arc",
+    "Unbreakable Fighter Arc",
+    "Apex Combat Elite",
   ],
   "toji-fushiguro": [
     "Predator Awakening",
     "Functional Strength Arc",
-    "Zero-Excuse Arc",
-    "Hunter Speed Arc",
-    "Elite Conditioning Arc",
-    "Apex Predator Arc",
+    "Hunter Conditioning Arc",
+    "Physical Dominance Arc",
+    "Elite Predator Arc",
+    "Peak Physical Mastery",
   ],
   saitama: [
-    "Foundation Arc",
-    "Daily Habit Arc",
+    "Hero Foundation Arc",
+    "Consistency Arc",
+    "Endurance Development",
     "Limit Breaker Arc",
-    "Stamina Mastery Arc",
-    "Hero Conditioning Arc",
-    "Unbreakable Consistency Arc",
+    "Heroic Conditioning Arc",
+    "Unbreakable Routine",
   ],
   "roronoa-zoro": [
     "Warrior Foundation",
-    "Iron Grip Arc",
-    "Three-Sword Conditioning Arc",
-    "Endurance Blade Arc",
+    "Sword Warrior Conditioning",
+    "Strength Mastery",
+    "Endurance Training Arc",
     "Master Swordsman Arc",
-    "Unwavering Discipline Arc",
+    "Unwavering Steel",
   ],
   "izuku-midoriya": [
     "Hero Foundation",
-    "Control & Form Arc",
-    "Power Development Arc",
-    "Mobility Surge Arc",
-    "Hero Evolution Arc",
+    "Power Development",
+    "Full Body Evolution",
+    "Explosive Conditioning",
+    "Hero Mastery Arc",
     "Full Potential Arc",
   ],
   "mikasa-ackerman": [
     "Soldier Foundation",
-    "Core Stability Arc",
-    "Vanguard Strength Arc",
-    "Agility & Endurance Arc",
-    "Elite Scout Arc",
-    "Unstoppable Resolve Arc",
+    "Tactical Strength",
+    "Endurance Development",
+    "Elite Soldier Arc",
+    "Advanced Conditioning",
+    "Vanguard Resolve",
   ],
   "maki-zenin": [
-    "Warrior Foundation",
-    "Power Base Arc",
-    "Explosive Strength Arc",
-    "Athletic Mobility Arc",
-    "Limitless Training Arc",
-    "Master Combatant Arc",
+    "Warrior Awakening",
+    "Functional Strength",
+    "Explosive Power",
+    "Combat Conditioning",
+    "Physical Mastery",
+    "Zero-Limit Elite",
   ],
   "nobara-kugisaki": [
-    "Resolute Foundation",
-    "Balanced Strength Arc",
-    "Rhythm & Coordination Arc",
-    "Cardio Confidence Arc",
-    "Resolute Conditioning Arc",
-    "Own-Terms Mastery Arc",
+    "Foundation Arc",
+    "Balanced Strength",
+    "Coordination Development",
+    "Conditioning Mastery",
+    "Resolute Evolution",
+    "Own-Terms Mastery",
   ],
   "erza-scarlet": [
-    "Squire Foundation",
-    "Armor Resistance Arc",
-    "Knight Training Arc",
-    "Stamina Forge Arc",
-    "Scarlet Vanguard Arc",
-    "Grand Knight Arc",
+    "Knight Foundation",
+    "Warrior Strength",
+    "Armour Conditioning",
+    "Advanced Strength",
+    "Legendary Knight Arc",
+    "Scarlet Sovereign",
   ],
   "android-18": [
-    "Calibration Foundation",
-    "Balanced Control Arc",
-    "Precision Conditioning Arc",
-    "Lower-Body Power Arc",
-    "Optimal Output Arc",
+    "System Initialization",
+    "Precision Strength",
+    "Performance Optimization",
+    "Advanced Conditioning",
     "Perfect Control Arc",
+    "Optimal Precision",
   ],
   "yor-forger": [
-    "Grace Foundation",
-    "Balance & Mobility Arc",
-    "Assassin Agility Arc",
-    "Functional Speed Arc",
-    "Rose Resilience Arc",
-    "Composed Power Arc",
+    "Assassin Foundation",
+    "Agility Development",
+    "Functional Power",
+    "Elite Conditioning",
+    "Silent Predator Arc",
+    "Composed Mastery",
   ],
   tsunade: [
-    "Resilience Foundation",
-    "Core & Recovery Arc",
-    "Strength Builder Arc",
-    "Lower-Body Power Arc",
+    "Strength Awakening",
+    "Progressive Resistance",
+    "Power Development",
+    "Advanced Strength",
     "Legendary Strength Arc",
-    "Grand Master Arc",
+    "Grand Master Resilience",
   ],
   "rukia-kuchiki": [
-    "Calm Foundation",
-    "Mobility & Breath Arc",
-    "Ice Warrior Endurance Arc",
-    "Graceful Balance Arc",
-    "Frost Sentinel Arc",
-    "Lasting Discipline Arc",
+    "Ice Foundation",
+    "Mobility Development",
+    "Endurance Evolution",
+    "Advanced Conditioning",
+    "Ice Warrior Mastery",
+    "Frost Discipline Elite",
   ],
 };
+
+export interface CharacterNotificationProfile {
+  tag: string;
+  unlockHeadline: string;
+  unlockSubline: string;
+  dailyQuestPrefix: string;
+}
+
+export const CHARACTER_NOTIFICATION_PROFILES: Record<
+  CharacterSlug,
+  CharacterNotificationProfile
+> = {
+  "sung-jin-woo": {
+    tag: "SYSTEM NOTIFICATION",
+    unlockHeadline: "YOUR PHYSICAL CAPABILITIES HAVE IMPROVED.",
+    unlockSubline: "THE NEXT SHADOW TRAINING ARC IS UNLOCKED.",
+    dailyQuestPrefix: "Shadow Quest",
+  },
+  "baki-hanma": {
+    tag: "COMBAT SYSTEM",
+    unlockHeadline: "YOUR COMBAT STRENGTH HAS EVOLVED.",
+    unlockSubline: "THE NEXT FIGHTER CHALLENGE IS READY.",
+    dailyQuestPrefix: "Combat Mission",
+  },
+  "toji-fushiguro": {
+    tag: "PREDATOR PROTOCOL",
+    unlockHeadline: "YOUR PHYSICAL PERFORMANCE HAS IMPROVED.",
+    unlockSubline: "NEW PREDATOR TRAINING UNLOCKED.",
+    dailyQuestPrefix: "Predator Hunt",
+  },
+  saitama: {
+    tag: "LIMIT BREAKER LOG",
+    unlockHeadline: "CONSISTENCY DETECTED.",
+    unlockSubline: "YOUR NEXT LIMIT BREAKER CHALLENGE IS AVAILABLE.",
+    dailyQuestPrefix: "Hero Routine",
+  },
+  "roronoa-zoro": {
+    tag: "WARRIOR DISCIPLINE",
+    unlockHeadline: "YOUR ENDURANCE HAS IMPROVED.",
+    unlockSubline: "THE NEXT WARRIOR TRAINING ARC IS READY.",
+    dailyQuestPrefix: "Blade Trial",
+  },
+  "izuku-midoriya": {
+    tag: "HERO TELEMETRY",
+    unlockHeadline: "YOUR TRAINING DATA SHOWS IMPROVEMENT.",
+    unlockSubline: "NEW HERO EVOLUTION STAGE UNLOCKED.",
+    dailyQuestPrefix: "Hero Drill",
+  },
+  "mikasa-ackerman": {
+    tag: "SCOUT DISPATCH",
+    unlockHeadline: "YOUR PERFORMANCE HAS REACHED A NEW LEVEL.",
+    unlockSubline: "THE ELITE SOLDIER CHALLENGE IS AVAILABLE.",
+    dailyQuestPrefix: "Soldier Mission",
+  },
+  "maki-zenin": {
+    tag: "WARRIOR ASSESSMENT",
+    unlockHeadline: "STRENGTH DEVELOPMENT CONFIRMED.",
+    unlockSubline: "NEW WARRIOR TRAINING UNLOCKED.",
+    dailyQuestPrefix: "Warrior Trial",
+  },
+  "nobara-kugisaki": {
+    tag: "RESOLUTE SYSTEM",
+    unlockHeadline: "YOUR CONSISTENCY HAS IMPROVED.",
+    unlockSubline: "THE NEXT RESOLUTE CHALLENGE IS READY.",
+    dailyQuestPrefix: "Resolute Mission",
+  },
+  "erza-scarlet": {
+    tag: "KNIGHT COMMAND",
+    unlockHeadline: "YOUR STRENGTH HAS EVOLVED.",
+    unlockSubline: "THE NEXT KNIGHT TRAINING ARC IS AVAILABLE.",
+    dailyQuestPrefix: "Knight Quest",
+  },
+  "android-18": {
+    tag: "SYSTEM DIAGNOSTIC",
+    unlockHeadline: "PERFORMANCE OPTIMIZATION COMPLETE.",
+    unlockSubline: "NEW CONDITIONING STAGE UNLOCKED.",
+    dailyQuestPrefix: "Precision Protocol",
+  },
+  "yor-forger": {
+    tag: "SHADOW PROTOCOL",
+    unlockHeadline: "AGILITY DEVELOPMENT CONFIRMED.",
+    unlockSubline: "NEW ASSASSIN CONDITIONING IS AVAILABLE.",
+    dailyQuestPrefix: "Agility Mission",
+  },
+  tsunade: {
+    tag: "STRENGTH ARCHIVE",
+    unlockHeadline: "STRENGTH MILESTONE ACHIEVED.",
+    unlockSubline: "THE NEXT LEGENDARY TRAINING ARC IS READY.",
+    dailyQuestPrefix: "Legendary Session",
+  },
+  "rukia-kuchiki": {
+    tag: "FROST SYSTEM",
+    unlockHeadline: "ENDURANCE DEVELOPMENT CONFIRMED.",
+    unlockSubline: "THE NEXT ICE WARRIOR CHALLENGE IS AVAILABLE.",
+    dailyQuestPrefix: "Ice Warrior Trial",
+  },
+};
+
+export function getCharacterNotificationProfile(
+  slug: CharacterSlug,
+): CharacterNotificationProfile {
+  return (
+    CHARACTER_NOTIFICATION_PROFILES[slug] ??
+    CHARACTER_NOTIFICATION_PROFILES["sung-jin-woo"]
+  );
+}
+
+/**
+ * Character-switching safety rule:
+ * Switching away from an S-Rank character must NEVER auto-grant S-Rank on a new character.
+ * Entry rank is computed from the user's actual latest verified baseline (capped safely at C).
+ */
+export function computeInitialRankForCharacterSwitch(params: {
+  latestBaselineRank?: HunterRank | null;
+  latestBaselineTier?: DifficultyTier | null;
+  hasLimitations?: boolean;
+}): { rank: HunterRank; tier: DifficultyTier } {
+  if (params.hasLimitations || !params.latestBaselineRank) {
+    return { rank: "E", tier: "foundation" };
+  }
+  const idx = HUNTER_RANK_ORDER.indexOf(params.latestBaselineRank);
+  // Safe cap: max C-Rank on entry to a newly selected character
+  const safeRank: HunterRank = idx >= 2 ? "C" : idx === 1 ? "D" : "E";
+  return {
+    rank: safeRank,
+    tier:
+      safeRank === "E"
+        ? "foundation"
+        : params.latestBaselineTier === "developing"
+          ? "developing"
+          : "foundation",
+  };
+}
 
 export function getTrainingArcsForCharacter(
   slug: CharacterSlug,
@@ -530,6 +663,7 @@ export function evaluateWeeklyEvolution(
     performanceReady &&
     nextRank !== input.currentRank
   ) {
+    const charNotif = getCharacterNotificationProfile(input.characterSlug);
     return {
       completionRate,
       strengthScore,
@@ -541,13 +675,13 @@ export function evaluateWeeklyEvolution(
       volumeAdjustmentFactor: 1.08,
       rankUpgradeAvailable: true,
       nextArc: nextArcDef,
-      summaryMessage: `Performance analysis complete: ${completionRate}% consistency with strong recovery. You qualify for ${nextRank}-Rank (${nextArcDef?.arcName ?? HUNTER_RANK_STAGES[nextRank].stageLabel}).`,
+      summaryMessage: `${charNotif.unlockHeadline} ${completionRate}% consistency with strong recovery. Eligible for ${nextRank}-Rank (${nextArcDef?.arcName ?? HUNTER_RANK_STAGES[nextRank].stageLabel}).`,
       criteriaChecklist,
       notification: {
-        tag: "SYSTEM NOTIFICATION",
-        headline: "New Training Arc Unlocked.",
+        tag: charNotif.tag,
+        headline: charNotif.unlockHeadline,
         lines: [
-          "Your physical capabilities have exceeded the previous training target.",
+          charNotif.unlockSubline,
           `Eligible for ${nextRank}-Rank: ${nextArcDef?.arcName ?? HUNTER_RANK_STAGES[nextRank].stageLabel}. Review before accepting.`,
         ],
         tone: "unlock",
@@ -696,8 +830,11 @@ export function buildAdaptiveDailyMission(
       : plan;
 
   const isShadow = input.characterSlug === "sung-jin-woo";
+  const charNotif = getCharacterNotificationProfile(input.characterSlug);
   return {
-    questLabel: isShadow ? questMeta.title : `${stage.stageLabel} Mission`,
+    questLabel: isShadow
+      ? questMeta.title
+      : `${charNotif.dailyQuestPrefix}: ${stage.stageLabel}`,
     questSubtitle: questMeta.subtitle,
     rank: input.currentRank,
     difficultyStatus: stage.tier,
@@ -710,7 +847,7 @@ export function buildAdaptiveDailyMission(
         : "Increase reps cleanly within your target range first before making a modest load increase.",
     systemBanner:
       factor < 1
-        ? "[ RECOVERY WARNING ] Mission volume reduced safely to support recovery."
-        : `[ SYSTEM ] ${input.currentRank}-Rank mission ready · Target ${stage.targetRpe}.`,
+        ? `[ ${charNotif.tag} ] Mission volume reduced safely to support recovery.`
+        : `[ ${charNotif.tag} ] ${input.currentRank}-Rank mission ready · Target ${stage.targetRpe}.`,
   };
 }
