@@ -10,6 +10,12 @@ import type { DietType } from "@/lib/nutrition/foods";
 import { CUISINE_STYLES, type CuisineStyle } from "@/lib/nutrition/regional";
 import { resolveCharacterLibrary } from "@/lib/health/recovery";
 import {
+  getTrainingArcsForCharacter,
+  HUNTER_RANK_STAGES,
+  type DifficultyTier,
+  type HunterRank,
+} from "@/lib/workouts/shadow-progression";
+import {
   ALL_DASHBOARD_THEMES,
   getCharacterDashboardTheme,
 } from "@/lib/themes/character-themes";
@@ -145,12 +151,22 @@ export default async function DashboardPage({
   const recentDates = getRecentDateStrings(todayDateStr, 7);
   const sevenDaysAgo = recentDates[0] ?? todayDateStr;
 
+  const joinedCharacter = Array.isArray(activeCharRow?.characters)
+    ? activeCharRow.characters[0]
+    : activeCharRow?.characters;
+  const activeCharacter = joinedCharacter?.slug
+    ? getCharacterBySlug(joinedCharacter.slug) ?? null
+    : null;
+
   const [
     { data: todayQuestRow },
     { data: recentWorkoutLogs },
     { data: todayMealLogs },
     { data: todayCheckInRow },
     { data: recentRecoveryDays },
+    { data: evolutionArcRows },
+    { data: baselineRow },
+    { data: latestEvalRow },
   ] = await Promise.all([
     supabase
       .from("daily_quests")
@@ -179,6 +195,26 @@ export default async function DashboardPage({
       .select("recovery_date")
       .eq("user_id", user.id)
       .gte("recovery_date", sevenDaysAgo),
+    supabase
+      .from("training_arcs")
+      .select("arc_name, hunter_rank, difficulty_tier, status")
+      .eq("user_id", user.id)
+      .eq("character_slug", activeCharacter?.slug ?? "sung-jin-woo")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("fitness_baselines")
+      .select("computed_hunter_rank, computed_tier")
+      .eq("user_id", user.id)
+      .order("assessed_on", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("weekly_evaluations")
+      .select("summary_message")
+      .eq("user_id", user.id)
+      .order("week_start_date", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const totalXp = (xpRows ?? []).reduce(
@@ -186,13 +222,6 @@ export default async function DashboardPage({
     0,
   );
   const levelInfo = calculateLevelProgress(totalXp);
-
-  const joinedCharacter = Array.isArray(activeCharRow?.characters)
-    ? activeCharRow.characters[0]
-    : activeCharRow?.characters;
-  const activeCharacter = joinedCharacter?.slug
-    ? getCharacterBySlug(joinedCharacter.slug) ?? null
-    : null;
 
   const isAdmin = Boolean(roleRow?.role === "admin");
   const allowedLibrary = isAdmin
@@ -245,14 +274,10 @@ export default async function DashboardPage({
       ? assessment.experience_level
       : "beginner";
 
-  const rawEquipment = assessment?.equipment_type;
-  const equipmentPrimary = Array.isArray(assessment?.equipment_primary)
-    ? assessment.equipment_primary
-    : rawEquipment === "gym"
-      ? ["gym"]
-      : rawEquipment === "home_equipment"
-        ? ["home_equipment"]
-        : ["none"];
+  const equipmentPrimary =
+    Array.isArray(assessment?.equipment) && assessment.equipment.length > 0
+      ? assessment.equipment
+      : ["none"];
 
   const workoutPlan = generateWorkoutPlan({
     characterSlug: planCharacter.slug,
@@ -505,6 +530,29 @@ export default async function DashboardPage({
       }}
       achievements={achievements}
       isAdmin={isAdmin}
+      evolution={(() => {
+        const arcs = getTrainingArcsForCharacter(planCharacter.slug);
+        const accepted = (evolutionArcRows ?? []).find((a) => a.status === "accepted");
+        const pending = (evolutionArcRows ?? []).find((a) => a.status === "pending_unlock");
+        const hunterRank = (accepted?.hunter_rank ??
+          baselineRow?.computed_hunter_rank ??
+          "E") as HunterRank;
+        const difficultyStatus = (accepted?.difficulty_tier ??
+          baselineRow?.computed_tier ??
+          "foundation") as DifficultyTier;
+        const fallbackArc = arcs.find((a) => a.rank === hunterRank) ?? arcs[0]!;
+        return {
+          hunterRank,
+          arcName: accepted?.arc_name ?? fallbackArc.arcName,
+          difficultyStatus,
+          targetRpe: HUNTER_RANK_STAGES[hunterRank].targetRpe,
+          hasPendingUnlock: Boolean(pending),
+          pendingArcName: pending?.arc_name ?? null,
+          nextTargetSummary:
+            latestEvalRow?.summary_message ??
+            "Complete your initial baseline and run weekly evaluations to unlock your next Training Arc.",
+        };
+      })()}
     />
   );
 }

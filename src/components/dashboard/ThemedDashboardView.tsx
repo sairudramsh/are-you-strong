@@ -36,6 +36,7 @@ import {
   Swords,
   Target,
   Trophy,
+  TrendingUp,
   User,
   X,
   Zap,
@@ -139,6 +140,15 @@ export interface ThemedDashboardProps {
   };
   achievements: DashboardAchievementItem[];
   isAdmin: boolean;
+  evolution: {
+    hunterRank: string;
+    arcName: string;
+    difficultyStatus: string;
+    targetRpe: string;
+    hasPendingUnlock: boolean;
+    pendingArcName: string | null;
+    nextTargetSummary: string;
+  };
 }
 
 function ThemeMotifIcon({
@@ -202,6 +212,7 @@ function panelShapeClass(style: CharacterDashboardTheme["panelStyle"]): string {
 const SIDEBAR_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/workouts", label: "Workout", icon: Dumbbell },
+  { href: "/dashboard/evolution", label: "Evolution", icon: TrendingUp },
   { href: "/dashboard/quests", label: "Daily Quest", icon: Target },
   { href: "/dashboard/nutrition", label: "Nutrition", icon: Salad },
   { href: "/dashboard/progress", label: "Progress", icon: BarChart3 },
@@ -1160,14 +1171,14 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
                   Achievements ({unlockedCount}/{props.achievements.length})
                 </p>
                 <Link
-                  href="/dashboard/achievements"
-                  className="font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300 hover:text-white"
-                >
-                  View All →
-                </Link>
-              </div>
+                href="/dashboard/achievements"
+                className="font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300 hover:text-white"
+              >
+                View All →
+              </Link>
+            </div>
 
-              <div className="mt-3.5 space-y-2">
+            <div className="mt-3.5 space-y-2">
                 {props.achievements.length > 0 ? (
                   props.achievements.slice(0, 3).map((ach) => {
                     const unlocked = Boolean(ach.earnedAt);
@@ -1205,6 +1216,58 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
               </div>
             </section>
           </div>
+          {/* =======================================================
+              ROW 5: SYSTEM – TRAINING EVOLUTION & DIFFICULTY STATUS
+              ======================================================= */}
+          <section
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-4 border p-5 backdrop-blur-md",
+              shape,
+            )}
+            style={
+              props.evolution.hasPendingUnlock
+                ? {
+                    ...cardBaseStyle,
+                    borderColor: theme.primaryHex,
+                    boxShadow: `0 0 36px -8px rgba(${theme.primaryRgb}, 0.8)`,
+                  }
+                : cardBaseStyle
+            }
+          >
+            <div className="space-y-1">
+              <p
+                className="flex items-center gap-1.5 font-hud text-xs font-bold uppercase tracking-[0.2em]"
+                style={{ color: theme.primaryHex }}
+              >
+                <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                {props.evolution.hasPendingUnlock
+                  ? "[ System Notification ] · New Training Arc Unlocked"
+                  : "Training Evolution · Real Fitness Rank"}
+              </p>
+              <h2 className="font-display text-lg font-extrabold uppercase text-white">
+                {props.evolution.hunterRank}-Rank · {props.evolution.arcName}{" "}
+                <span className="ml-2 rounded border border-white/15 bg-white/5 px-2 py-0.5 font-hud text-[10px] font-bold uppercase tracking-[0.14em] text-slate-200">
+                  {props.evolution.difficultyStatus}
+                </span>
+              </h2>
+              <p className="text-xs text-slate-300">
+                {props.evolution.hasPendingUnlock && props.evolution.pendingArcName
+                  ? `Eligible for ${props.evolution.pendingArcName}. Review objectives and recovery requirements before accepting.`
+                  : `${props.evolution.targetRpe} · ${props.evolution.nextTargetSummary}`}
+              </p>
+            </div>
+            <Link
+              href="/dashboard/evolution"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-5 py-2.5 font-hud text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:brightness-115"
+              style={{
+                background: theme.accentGradientCss,
+                boxShadow: `0 0 22px -6px rgba(${theme.primaryRgb}, 0.85)`,
+              }}
+            >
+              {props.evolution.hasPendingUnlock ? "View Challenge" : "Open Evolution"}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </section>
         </div>
       </div>
 
