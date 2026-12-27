@@ -348,10 +348,10 @@ export function ThemedDashboardView(props: ThemedDashboardProps) {
             ) : (
               <div
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 font-hud text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200"
-                title="Character switching is locked once you reach Rank B on your current character."
+                title="Reach Training Rank B with your current character to unlock switching."
               >
                 <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                Locked ({props.evolution.hunterRank}-Rank)
+                Switch at Rank B ({props.evolution.hunterRank})
               </div>
             )}
             <form action={signOutAction}>

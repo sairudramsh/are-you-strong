@@ -116,7 +116,7 @@ export function CharacterSelectionPage({
     if (submittingRef.current) return;
     if (switchLockedRank && confirmedSlug && character.slug !== confirmedSlug) {
       setSwitchError(
-        `Character switching is locked at Rank ${switchLockedRank}. Switching is allowed only below Rank B (E, D, or C).`,
+        `Character switching is locked at Rank ${switchLockedRank}. Reach Training Rank B with your current character to unlock switching.`,
       );
       setSelected(null);
       return;
@@ -190,7 +190,7 @@ export function CharacterSelectionPage({
           {/* Gender-based filtering badge OR inclusive library toggle */}
           {switchLockedRank && (
             <p className="mt-3 rounded-full border border-amber-400/50 bg-amber-500/15 px-4 py-1 font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-amber-200">
-              Switching locked at Rank {switchLockedRank} (allowed below Rank B only)
+              Switching locked at Rank {switchLockedRank} — reach Rank B to unlock
             </p>
           )}
           {switchError && (

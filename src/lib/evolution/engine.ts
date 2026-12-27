@@ -15,15 +15,15 @@ import {
 } from "./config";
 
 /**
- * RANK B CHARACTER-SWITCHING LOCK (explicit owner rule):
- * Users may switch characters ONLY BELOW Rank B (i.e. at E, D, or C).
- * Once Rank B, A, or S (Arc 5 Mastery) is earned on the current character, switching is locked.
+ * RANK B CHARACTER-SWITCHING REQUIREMENT (explicit owner rule):
+ * Once a user selects a character, switching to another character is LOCKED until
+ * they reach Training Rank B (or higher: B, A, or S Mastery) with their current character.
  */
 export function canSwitchCharacterAtRank(
   currentRank: EffectiveTrainingRank | null | undefined,
 ): boolean {
-  if (!currentRank) return true;
-  return currentRank === "E" || currentRank === "D" || currentRank === "C";
+  if (!currentRank) return false;
+  return currentRank === "B" || currentRank === "A" || currentRank === "S";
 }
 
 export interface BenchmarkSnapshot {

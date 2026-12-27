@@ -223,8 +223,8 @@ export async function saveCharacterChoiceAction(
     };
   }
 
-  // Owner rule: character switching allowed ONLY BELOW Rank B (E, D, or C).
-  // Once Rank B, A, or S (Arc 5 Mastery) is reached on the active character, switching is locked.
+  // Owner rule: once a character is chosen, switching is LOCKED until the user
+  // reaches Training Rank B (B, A, or S Mastery) with their current active character.
   const { data: activeCharRow } = await supabase
     .from("user_characters")
     .select("characters(slug)")
@@ -239,7 +239,7 @@ export async function saveCharacterChoiceAction(
   if (activeSlug && activeSlug !== slug) {
     const { data: arcRows } = await supabase
       .from("training_arcs")
-      .select("hunter_rank, status")
+      .select("hunter_rank, status, is_mastered")
       .eq("user_id", user.id)
       .eq("character_slug", activeSlug)
       .in("status", ["accepted", "completed"]);
@@ -247,7 +247,7 @@ export async function saveCharacterChoiceAction(
     const rankOrder = ["E", "D", "C", "B", "A", "S"];
     let highestRank: "E" | "D" | "C" | "B" | "A" | "S" = "E";
     for (const row of arcRows ?? []) {
-      const norm = normalizeLegacyArcRank(row.hunter_rank);
+      const norm = normalizeLegacyArcRank(row.hunter_rank, Boolean(row.is_mastered));
       if (rankOrder.indexOf(norm.effectiveRank) > rankOrder.indexOf(highestRank)) {
         highestRank = norm.effectiveRank;
       }
@@ -256,7 +256,7 @@ export async function saveCharacterChoiceAction(
       return {
         ok: false,
         persistenceMode: "supabase",
-        message: `Character switching is locked at Rank ${highestRank}. Switching is allowed only below Rank B (E, D, or C).`,
+        message: `Character switching is locked at Rank ${highestRank}. Reach Training Rank B with your current character to unlock switching.`,
       };
     }
   }

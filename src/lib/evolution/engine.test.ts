@@ -199,13 +199,13 @@ describe("Universal Difficulty Evolution Engine (14 characters × 3 levels)", ()
     expect(pain.earnedRankPreserved).toBe("D");
   });
 
-  it("enforces owner Rank B character-switching lock (allowed below B only)", () => {
-    expect(canSwitchCharacterAtRank("E")).toBe(true);
-    expect(canSwitchCharacterAtRank("D")).toBe(true);
-    expect(canSwitchCharacterAtRank("C")).toBe(true);
-    expect(canSwitchCharacterAtRank("B")).toBe(false);
-    expect(canSwitchCharacterAtRank("A")).toBe(false);
-    expect(canSwitchCharacterAtRank("S")).toBe(false);
+  it("enforces owner Rank B character-switching requirement (locked until Rank B is reached)", () => {
+    expect(canSwitchCharacterAtRank("E")).toBe(false);
+    expect(canSwitchCharacterAtRank("D")).toBe(false);
+    expect(canSwitchCharacterAtRank("C")).toBe(false);
+    expect(canSwitchCharacterAtRank("B")).toBe(true);
+    expect(canSwitchCharacterAtRank("A")).toBe(true);
+    expect(canSwitchCharacterAtRank("S")).toBe(true);
   });
 
   it("caps new character entry at C-Rank and restores prior arc on return", () => {

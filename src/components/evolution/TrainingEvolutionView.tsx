@@ -168,7 +168,7 @@ export function TrainingEvolutionView({
               {effectiveRank === "S" ? " (Arc 5 Mastery)" : ""} · Weighting:{" "}
               <span className="text-slate-200">{weightingSummary}</span> · Switching:{" "}
               <strong className={canSwitchCharacter ? "text-emerald-300" : "text-amber-300"}>
-                {canSwitchCharacter ? "Allowed below Rank B" : "Locked (Rank B+ reached)"}
+                {canSwitchCharacter ? "Unlocked (Rank B+ reached)" : "Locked until Rank B"}
               </strong>
             </p>
           </div>
@@ -602,7 +602,7 @@ export function TrainingEvolutionView({
           <div className="mt-4 flex items-start gap-2 border-t border-white/10 pt-3 text-[11px] text-slate-400">
             <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
             <p>
-              Server-only evaluation &amp; unlock RPCs enforce unique (user, character, rank) keys so arcs and XP cannot be duplicated. Character switching is allowed only below Rank B (E, D, or C).
+              Server-only evaluation &amp; unlock RPCs enforce unique (user, character, rank) keys so arcs and XP cannot be duplicated. Character switching is locked until you reach Training Rank B on your current character.
             </p>
           </div>
         </section>

@@ -71,7 +71,7 @@ export default async function CharactersPage() {
   if (initialServerSlug) {
     const { data: arcRows } = await supabase
       .from("training_arcs")
-      .select("hunter_rank, status")
+      .select("hunter_rank, status, is_mastered")
       .eq("user_id", user.id)
       .eq("character_slug", initialServerSlug)
       .in("status", ["accepted", "completed"]);
@@ -79,7 +79,7 @@ export default async function CharactersPage() {
     const rankOrder = ["E", "D", "C", "B", "A", "S"];
     let highest: "E" | "D" | "C" | "B" | "A" | "S" = "E";
     for (const row of arcRows ?? []) {
-      const norm = normalizeLegacyArcRank(row.hunter_rank);
+      const norm = normalizeLegacyArcRank(row.hunter_rank, Boolean(row.is_mastered));
       if (rankOrder.indexOf(norm.effectiveRank) > rankOrder.indexOf(highest)) {
         highest = norm.effectiveRank;
       }
